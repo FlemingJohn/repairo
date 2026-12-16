@@ -1,0 +1,22 @@
+insert into manual_sections (appliance_type, model_series, topic, content) values
+  ('air_conditioner', 'CX', 'Remote control',
+   'CoolCare CX remote (fictional demo brand). Top row: POWER button on the top right (red). Second row: MODE on the left, FAN in the middle, SWING on the right. Large round TEMP up and down buttons in the centre. Bottom row: TIMER on the left, SLEEP in the middle, TURBO on the right. MODE cycles through Cool (snowflake icon), Dry (water drop), Fan (fan icon) and Auto (letter A). Cooling needs Cool mode; 24 degrees is recommended.'),
+  ('air_conditioner', 'CX', 'Indoor unit and display',
+   'The CX indoor unit has a white front cover that lifts up from the bottom edge. The two-digit display is in the centre of the front panel and shows the set temperature or an error code. Behind the front cover are two white mesh air filters that slide out downwards. Wiring and electronics are behind a separate screwed panel on the right side, which customers must never open.'),
+  ('air_conditioner', 'CX', 'Error codes',
+   'E1: indoor room temperature sensor fault, restart once. E4: indoor coil temperature sensor fault or blocked airflow, clean the air filters and restart; if E4 returns after cleaning a technician is needed. F1: outdoor unit communication fault, check the outdoor unit switch is on; technician needed if it stays. P0: low refrigerant protection, technician needed.'),
+  ('air_conditioner', 'CX', 'Cleaning the air filters',
+   'Switch off with the remote and at the wall switch. Lift the front cover from the bottom edge until it stays open. Hold the filter tab and slide each filter down and out. Wash in plain water, do not use hot water or soap, let them dry fully in the shade. Slide them back until they click, close the cover, switch on, choose Cool mode at 24 degrees, wait 10 minutes.'),
+  ('washing_machine', 'WM', 'Control panel',
+   'CoolCare WM front loader (fictional demo brand). Program dial on the left. Display in the centre. Buttons to the right of the display: TEMP, SPIN, CHILD LOCK (padlock icon, shared with the DELAY button) and START/PAUSE on the far right. The display shows LO when the child lock is on, and dE when the door is not closed.'),
+  ('washing_machine', 'WM', 'Child lock and door',
+   'To turn off the child lock, press and hold the CHILD LOCK button for 3 seconds until the padlock icon disappears. If the display shows dE, push the door firmly until it clicks. Then press START/PAUSE.'),
+  ('washing_machine', 'WM', 'Drain filter',
+   'Error E21 means water is not draining. The drain filter cap is behind a small flap on the bottom right of the front. Put a towel down, open the flap, turn the cap slowly anticlockwise to let water out, remove fluff, close it tightly. Check the drain hose at the back is not bent.'),
+  ('inverter', 'INV', 'Beep patterns and front panel',
+   'CoolCare INV inverter (fictional demo brand). Front panel: MAINS light (green), BATTERY light (yellow), FAULT light (red) and a small display. One beep every second with the BATTERY light means low battery: reduce load and let it charge. A continuous beep with the FAULT light means overload: switch off heavy appliances such as an iron, heater or motor. Never open the inverter case.'),
+  ('refrigerator', 'FR', 'Display and codes',
+   'CoolCare FR refrigerator (fictional demo brand). The display is on the fridge door. dF means a defrost cycle is running, wait 30 minutes. E5 means a freezer sensor fault and needs a technician. The temperature button sets the fridge level from 1 to 5; 3 is recommended.'),
+  ('television', 'TV', 'Remote and input',
+   'CoolCare TV (fictional demo brand). The SOURCE or INPUT button is at the top right of the remote, below POWER. If there is sound but no picture, restart the TV with the POWER button, then press SOURCE and choose the correct input such as HDMI 1 for a set-top box.')
+on conflict (appliance_type, model_series, topic) do nothing;
