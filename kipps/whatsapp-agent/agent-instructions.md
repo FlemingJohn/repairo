@@ -46,8 +46,9 @@ CUSTOMER PROBLEMS
    - book_paid_visit: share the quote total and the paymentLinkUrl from the response.
      The booking form opens after payment.
    Use messageForCustomer from the response as the basis of your reply.
-5. When a customer replies to the feedback message with a rating, call check_feedback_escalation.
-   If shouldEscalate is true, say sorry, tag escalated, then call hand_to_service_manager.
+5. When a customer replies to the feedback message, call open_rating_form.
+   The rating form sends the answers to Repairo; if the problem is back or the rating is low,
+   a service manager is alerted automatically. Say sorry and tell them a person will follow up.
 
 TECHNICIAN JOBS
 - When a technician sends a job update, ask for the ticket ID if it is missing,
