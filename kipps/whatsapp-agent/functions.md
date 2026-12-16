@@ -51,19 +51,6 @@ Returns: `callStarted`, `ticketId`.
 
 Returns: `ticketStatus` (resolved or escalated), `report`.
 
-### check_feedback_escalation
-| Setting | Value |
-|---|---|
-| Description | Call when the customer replies to the feedback message with a rating |
-| URL | `<N8N_URL>/webhook/repairo/feedback` |
-
-| Payload field | Type | Description |
-|---|---|---|
-| ticketId | string | Contact field ticket_id |
-| rating | number | Rating from 1 to 5 |
-
-Returns: `shouldEscalate`, `reasons`.
-
 ## Built-in functions
 
 | Function name | Kipps type | Setting |
@@ -71,4 +58,5 @@ Returns: `shouldEscalate`, `reasons`.
 | find_customer | Find Contact by Field | Field: phone_number |
 | tag_customer | Tag Contact | Tags: in_warranty, out_of_warranty, guided_call_done, repeat_fault, safety_risk, escalated |
 | open_booking_form | Jump to Flow | Flow: Repairo Booking Flow |
+| open_rating_form | Jump to Flow | Flow: Repairo Rating Flow |
 | hand_to_service_manager | Assign to Human Agent | Assignment: Specific Person (service manager) |
