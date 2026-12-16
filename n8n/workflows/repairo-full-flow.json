@@ -1,0 +1,1301 @@
+{
+  "id": "RepairoFullFlow01",
+  "name": "Repairo - Full flow",
+  "nodes": [
+    {
+      "id": "cbcff71d-f8dd-4008-a6eb-21351076e854",
+      "name": "1. Report and diagnose",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -80,
+        0
+      ],
+      "parameters": {
+        "content": "## 1. Report and diagnose\n\nVoice note or photo on WhatsApp, Gemini Decisions diagnosis, warranty rule, then one decision with six branches.",
+        "height": 1100,
+        "width": 1640,
+        "color": 4
+      }
+    },
+    {
+      "id": "1369ff07-d4a9-7956-5911-24ff38d361b9",
+      "name": "WhatsApp: customer reports a problem",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        545
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "repairo/report-issue",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "29a8a05d-84b0-0f11-f497-8039eb358cd1"
+    },
+    {
+      "id": "2715a1d7-ade9-11f0-8efe-7f40ddac8338",
+      "name": "Gemini diagnosis + warranty",
+      "type": "CUSTOM.repairoGemini",
+      "typeVersion": 1,
+      "position": [
+        300,
+        545
+      ],
+      "parameters": {
+        "operation": "diagnoseIssue"
+      },
+      "credentials": {
+        "repairoApi": {
+          "id": "RepairoApi0001",
+          "name": "Repairo API"
+        }
+      }
+    },
+    {
+      "id": "1ddab4e4-78f1-dd7c-a6bc-e2015ef4a6c0",
+      "name": "Reply to WhatsApp agent",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        600,
+        545
+      ],
+      "parameters": {
+        "respondWith": "firstIncomingItem",
+        "options": {}
+      }
+    },
+    {
+      "id": "0bbba137-e63d-9740-962c-b0d70aced7f7",
+      "name": "Repair decision?",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        900,
+        545
+      ],
+      "parameters": {
+        "mode": "rules",
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "id": "227e2052-363c-7e23-3b08-64cc0028f0ab",
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "urgent_safety_escalation",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Safety risk"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "id": "6b5af6ff-5281-8144-929a-02a843b2896b",
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "repeat_fault_escalation",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Repeat fault"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "id": "9bf635a3-0906-7311-3634-89e5a9fcfd6f",
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "human_review",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Unclear"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "id": "f7cd044a-2ff6-8f07-c73c-59c6ba74c4da",
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "guided_repair_call",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Customer can fix"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "id": "9e161e70-56bc-90ff-d6cf-d4f325eb43ab",
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "book_free_visit",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Free visit"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "id": "36000645-9e3d-4364-0a51-95a34f809620",
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "book_paid_visit",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Paid visit"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "aa0a4b8d-13d2-2718-75be-612b72f992b9",
+      "name": "Alert manager: safety risk",
+      "type": "CUSTOM.repairo",
+      "typeVersion": 1,
+      "position": [
+        1200,
+        170
+      ],
+      "parameters": {
+        "operation": "alertServiceManager",
+        "reason": "safety_risk"
+      },
+      "credentials": {
+        "repairoApi": {
+          "id": "RepairoApi0001",
+          "name": "Repairo API"
+        }
+      }
+    },
+    {
+      "id": "8cc7e3d0-101b-539e-caa4-63376c685cba",
+      "name": "Alert manager: repeat fault",
+      "type": "CUSTOM.repairo",
+      "typeVersion": 1,
+      "position": [
+        1200,
+        320
+      ],
+      "parameters": {
+        "operation": "alertServiceManager",
+        "reason": "repeat_fault"
+      },
+      "credentials": {
+        "repairoApi": {
+          "id": "RepairoApi0001",
+          "name": "Repairo API"
+        }
+      }
+    },
+    {
+      "id": "2cfbd704-f75d-e78a-9cd8-45ab83fafa15",
+      "name": "Alert manager: needs review",
+      "type": "CUSTOM.repairo",
+      "typeVersion": 1,
+      "position": [
+        1200,
+        470
+      ],
+      "parameters": {
+        "operation": "alertServiceManager",
+        "reason": "human_review"
+      },
+      "credentials": {
+        "repairoApi": {
+          "id": "RepairoApi0001",
+          "name": "Repairo API"
+        }
+      }
+    },
+    {
+      "id": "94fed1f7-4135-05de-6270-8781bee5daec",
+      "name": "Agent offers video help or a call",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1200,
+        620
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "d93e44a0-701c-b15f-3a16-ccd2f9974513",
+      "name": "Agent opens the booking form",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1200,
+        770
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "3e8a8db7-9de1-b93f-9dd5-d72105d769fd",
+      "name": "Agent sends quote + payment link",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1200,
+        920
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "bac52436-40f1-f386-bf4c-def9767995bd",
+      "name": "2. Fix it together",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -80,
+        1180
+      ],
+      "parameters": {
+        "content": "## 2. Fix it together\n\nThe customer agrees to a guided call; the Kipps Voice Agent calls them.",
+        "height": 350,
+        "width": 1640,
+        "color": 5
+      }
+    },
+    {
+      "id": "792720ab-5aeb-8526-51b7-244466dc2d54",
+      "name": "WhatsApp: customer taps Call me",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        1350
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "repairo/start-guided-repair-call",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "c07c6526-1db8-cf09-ae16-696f2649268a"
+    },
+    {
+      "id": "beb57b3c-4b26-8d9d-0259-4861b7e84f6c",
+      "name": "Prepare guided call",
+      "type": "CUSTOM.repairo",
+      "typeVersion": 1,
+      "position": [
+        300,
+        1350
+      ],
+      "parameters": {
+        "operation": "prepareGuidedCall"
+      },
+      "credentials": {
+        "repairoApi": {
+          "id": "RepairoApi0001",
+          "name": "Repairo API"
+        }
+      }
+    },
+    {
+      "id": "4a813db3-0352-258c-f7bf-46975566dcbb",
+      "name": "Kipps Voice Agent: guided repair call",
+      "type": "n8n-nodes-kipps.kippsAi",
+      "typeVersion": 1,
+      "position": [
+        600,
+        1350
+      ],
+      "parameters": {
+        "agentType": "voiceAgent",
+        "voicebotId": "={{ $env.REPAIRO_GUIDED_REPAIR_VOICEBOT_ID }}",
+        "phoneNumber": "={{ $json.customerPhone }}",
+        "roomName": "={{ $json.callRoomName }}"
+      },
+      "credentials": {
+        "kippsAiApi": {
+          "id": "RepairoKipps0001",
+          "name": "Kipps.AI API"
+        }
+      }
+    },
+    {
+      "id": "186d9a21-5012-4d8d-945a-06e1b81b650f",
+      "name": "Reply: call started",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        900,
+        1350
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"callStarted\": true, \"ticketId\": $('Prepare guided call').item.json.ticketId } }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "42deaa2d-1a7d-1154-2c1b-d2f6aab2b356",
+      "name": "3. Outcome of the call or video help",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -80,
+        1610
+      ],
+      "parameters": {
+        "content": "## 3. Outcome of the call or video help\n\nFixed: ticket resolved. Not fixed: technician visit with the right part. Danger: manager alerted.",
+        "height": 800,
+        "width": 1640,
+        "color": 6
+      }
+    },
+    {
+      "id": "984f9da6-574f-8ad5-1cf1-9b5922bead22",
+      "name": "Voice / video help: outcome",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        2005
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "repairo/call-outcome",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "7a9943bb-5adb-0a4e-9e97-b6743832b411"
+    },
+    {
+      "id": "41ecc5f4-8fc0-7ceb-2fb3-d2d508b9f8f0",
+      "name": "Resolve or plan a visit",
+      "type": "CUSTOM.repairo",
+      "typeVersion": 1,
+      "position": [
+        300,
+        2005
+      ],
+      "parameters": {
+        "operation": "resolveCallOutcome"
+      },
+      "credentials": {
+        "repairoApi": {
+          "id": "RepairoApi0001",
+          "name": "Repairo API"
+        }
+      }
+    },
+    {
+      "id": "21301630-2c3b-2695-fd42-ee80c2f757ed",
+      "name": "Reply: outcome saved",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        600,
+        2005
+      ],
+      "parameters": {
+        "respondWith": "firstIncomingItem",
+        "options": {}
+      }
+    },
+    {
+      "id": "f351b8c4-722f-be31-b985-8829162c1642",
+      "name": "Fixed on the call?",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        900,
+        2005
+      ],
+      "parameters": {
+        "mode": "rules",
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "id": "17dc28d1-653d-c4f3-3495-934e81dd6c96",
+                    "leftValue": "={{ $json.ticketStatus }}",
+                    "rightValue": "resolved",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Fixed"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "id": "48726179-f0a0-2e2a-1855-9008cd530355",
+                    "leftValue": "={{ $json.ticketStatus }}",
+                    "rightValue": "urgent_safety_escalation",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Safety risk"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "id": "26dc4d9a-c62c-7511-78de-a7104edf5376",
+                    "leftValue": "={{ $json.ticketStatus }}",
+                    "rightValue": "book_free_visit",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Free visit"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "id": "f90d4d1a-fdb9-ce9f-170a-44daee77083e",
+                    "leftValue": "={{ $json.ticketStatus }}",
+                    "rightValue": "book_paid_visit",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Paid visit"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "ba2cd314-82ce-731f-8973-d175c14e1ea9",
+      "name": "Ticket resolved, feedback tomorrow",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1200,
+        1780
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "06b4df1c-8632-612b-0690-769e91d223a0",
+      "name": "Alert manager: safety risk on call",
+      "type": "CUSTOM.repairo",
+      "typeVersion": 1,
+      "position": [
+        1200,
+        1930
+      ],
+      "parameters": {
+        "operation": "alertServiceManager",
+        "reason": "safety_risk"
+      },
+      "credentials": {
+        "repairoApi": {
+          "id": "RepairoApi0001",
+          "name": "Repairo API"
+        }
+      }
+    },
+    {
+      "id": "7490b700-1f33-0814-0eb7-957de2215fd3",
+      "name": "Technician visit planned (free)",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1200,
+        2080
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "6cbaaf68-9c74-56f0-5954-f9c650367bf4",
+      "name": "Technician visit planned (paid)",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1200,
+        2230
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "ec2e9f0b-d25e-9642-a4b5-95df26957a54",
+      "name": "4. Visit and technician",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -80,
+        2490
+      ],
+      "parameters": {
+        "content": "## 4. Visit and technician\n\nVisit booked through the Booking Flow; the technician's voice report closes the ticket.",
+        "height": 630,
+        "width": 1640,
+        "color": 7
+      }
+    },
+    {
+      "id": "0e864cfe-67c5-c1ee-559e-36c59d9754d7",
+      "name": "WhatsApp: visit slot picked",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        2660
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "repairo/visit-booking",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "2a898cf5-f1c9-b95b-b5f0-f9ed2f838b6d"
+    },
+    {
+      "id": "c4edfb21-9e4c-f06f-0459-0ecbeb887779",
+      "name": "Save visit + reminder date",
+      "type": "CUSTOM.repairo",
+      "typeVersion": 1,
+      "position": [
+        300,
+        2660
+      ],
+      "parameters": {
+        "operation": "saveVisitBooking"
+      },
+      "credentials": {
+        "repairoApi": {
+          "id": "RepairoApi0001",
+          "name": "Repairo API"
+        }
+      }
+    },
+    {
+      "id": "9da6e0bb-881a-ecf4-b3cc-e65d55a01aaa",
+      "name": "Reply: visit booked",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        600,
+        2660
+      ],
+      "parameters": {
+        "respondWith": "firstIncomingItem",
+        "options": {}
+      }
+    },
+    {
+      "id": "f2675f64-4b22-2622-f61d-a3f12a29e120",
+      "name": "WhatsApp: technician sends report",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        2940
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "repairo/technician-report",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "af1a201d-24ce-0281-561f-31a9a123c053"
+    },
+    {
+      "id": "67de1f91-331c-f518-4bee-97e9d5d59cb1",
+      "name": "Read report, close ticket",
+      "type": "CUSTOM.repairoGemini",
+      "typeVersion": 1,
+      "position": [
+        300,
+        2940
+      ],
+      "parameters": {
+        "operation": "readTechnicianReport"
+      },
+      "credentials": {
+        "repairoApi": {
+          "id": "RepairoApi0001",
+          "name": "Repairo API"
+        }
+      }
+    },
+    {
+      "id": "87b3c369-9886-1a6a-5b2f-4f61461a8dc5",
+      "name": "Reply: job report saved",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        600,
+        2940
+      ],
+      "parameters": {
+        "respondWith": "firstIncomingItem",
+        "options": {}
+      }
+    },
+    {
+      "id": "31c7d185-22da-9554-c87f-4d4368615398",
+      "name": "5. Follow-up and escalation",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -80,
+        3200
+      ],
+      "parameters": {
+        "content": "## 5. Follow-up and escalation\n\nRating after the repair, and a daily check for tickets stuck for more than 3 days.",
+        "height": 705,
+        "width": 1640,
+        "color": 3
+      }
+    },
+    {
+      "id": "df79a968-0b53-7360-c08c-5c38f66c4559",
+      "name": "WhatsApp: customer rates the repair",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        3445
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "repairo/feedback",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "a5a224cc-31e2-5f44-af75-184aec1867b2"
+    },
+    {
+      "id": "873b04b6-099b-e56d-978e-1a8bbae1bb62",
+      "name": "Rating + repeat fault check",
+      "type": "CUSTOM.repairo",
+      "typeVersion": 1,
+      "position": [
+        300,
+        3445
+      ],
+      "parameters": {
+        "operation": "checkRating"
+      },
+      "credentials": {
+        "repairoApi": {
+          "id": "RepairoApi0001",
+          "name": "Repairo API"
+        }
+      }
+    },
+    {
+      "id": "50994442-4635-36fa-9411-22d48b59aaac",
+      "name": "Reply: feedback saved",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        600,
+        3445
+      ],
+      "parameters": {
+        "respondWith": "firstIncomingItem",
+        "options": {}
+      }
+    },
+    {
+      "id": "42de45ee-df0f-1e3a-0068-1a13c7677b41",
+      "name": "Unhappy customer?",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        900,
+        3445
+      ],
+      "parameters": {
+        "mode": "rules",
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "id": "9aa545ae-4ec6-1889-0c98-e18dbcfb84d5",
+                    "leftValue": "={{ String($json.shouldEscalate) }}",
+                    "rightValue": "true",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Escalate"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "id": "cfb920f0-14a3-5fc7-38d6-7ed74d65a4b6",
+                    "leftValue": "={{ String($json.shouldEscalate) }}",
+                    "rightValue": "false",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Happy"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "0b61aa48-dce4-b10b-dba9-e80eeb8b4ae4",
+      "name": "Alert manager: unhappy customer",
+      "type": "CUSTOM.repairo",
+      "typeVersion": 1,
+      "position": [
+        1200,
+        3370
+      ],
+      "parameters": {
+        "operation": "alertServiceManager",
+        "reason": "low_rating"
+      },
+      "credentials": {
+        "repairoApi": {
+          "id": "RepairoApi0001",
+          "name": "Repairo API"
+        }
+      }
+    },
+    {
+      "id": "ccd2fa7b-99aa-5764-da5f-ba6d3884e629",
+      "name": "Agent thanks the customer",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1200,
+        3520
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "371b4620-0fc6-1dcc-a599-3d5fe4b904b3",
+      "name": "Every day at 9 AM",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        3725
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "triggerAtHour": 9
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "312f9923-536c-6df4-b097-88f4b103a3e9",
+      "name": "Find tickets open over 3 days",
+      "type": "CUSTOM.repairo",
+      "typeVersion": 1,
+      "position": [
+        300,
+        3725
+      ],
+      "parameters": {
+        "operation": "findStuckTickets"
+      },
+      "credentials": {
+        "repairoApi": {
+          "id": "RepairoApi0001",
+          "name": "Repairo API"
+        }
+      }
+    },
+    {
+      "id": "f2126ba6-d500-2a87-f239-c0047e2f371e",
+      "name": "One item per stuck ticket",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        600,
+        3725
+      ],
+      "parameters": {
+        "fieldToSplitOut": "escalatedTickets",
+        "options": {}
+      }
+    },
+    {
+      "id": "551fa162-c50a-6337-a24d-595ba1a1aaaa",
+      "name": "Kipps Voice Agent: update call",
+      "type": "n8n-nodes-kipps.kippsAi",
+      "typeVersion": 1,
+      "position": [
+        900,
+        3725
+      ],
+      "parameters": {
+        "agentType": "voiceAgent",
+        "voicebotId": "={{ $env.REPAIRO_ESCALATION_VOICEBOT_ID }}",
+        "phoneNumber": "={{ $json.customerPhone }}",
+        "roomName": "=escalation-{{ $json.ticketId }}"
+      },
+      "credentials": {
+        "kippsAiApi": {
+          "id": "RepairoKipps0001",
+          "name": "Kipps.AI API"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "WhatsApp: customer reports a problem": {
+      "main": [
+        [
+          {
+            "node": "Gemini diagnosis + warranty",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini diagnosis + warranty": {
+      "main": [
+        [
+          {
+            "node": "Reply to WhatsApp agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Repair decision?": {
+      "main": [
+        [
+          {
+            "node": "Alert manager: safety risk",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Alert manager: repeat fault",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Alert manager: needs review",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Agent offers video help or a call",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Agent opens the booking form",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Agent sends quote + payment link",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reply to WhatsApp agent": {
+      "main": [
+        [
+          {
+            "node": "Repair decision?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "WhatsApp: customer taps Call me": {
+      "main": [
+        [
+          {
+            "node": "Prepare guided call",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare guided call": {
+      "main": [
+        [
+          {
+            "node": "Kipps Voice Agent: guided repair call",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Kipps Voice Agent: guided repair call": {
+      "main": [
+        [
+          {
+            "node": "Reply: call started",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Voice / video help: outcome": {
+      "main": [
+        [
+          {
+            "node": "Resolve or plan a visit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Resolve or plan a visit": {
+      "main": [
+        [
+          {
+            "node": "Reply: outcome saved",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fixed on the call?": {
+      "main": [
+        [
+          {
+            "node": "Ticket resolved, feedback tomorrow",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Alert manager: safety risk on call",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Technician visit planned (free)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Technician visit planned (paid)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reply: outcome saved": {
+      "main": [
+        [
+          {
+            "node": "Fixed on the call?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "WhatsApp: visit slot picked": {
+      "main": [
+        [
+          {
+            "node": "Save visit + reminder date",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save visit + reminder date": {
+      "main": [
+        [
+          {
+            "node": "Reply: visit booked",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "WhatsApp: technician sends report": {
+      "main": [
+        [
+          {
+            "node": "Read report, close ticket",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read report, close ticket": {
+      "main": [
+        [
+          {
+            "node": "Reply: job report saved",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "WhatsApp: customer rates the repair": {
+      "main": [
+        [
+          {
+            "node": "Rating + repeat fault check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rating + repeat fault check": {
+      "main": [
+        [
+          {
+            "node": "Reply: feedback saved",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Unhappy customer?": {
+      "main": [
+        [
+          {
+            "node": "Alert manager: unhappy customer",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Agent thanks the customer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reply: feedback saved": {
+      "main": [
+        [
+          {
+            "node": "Unhappy customer?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Every day at 9 AM": {
+      "main": [
+        [
+          {
+            "node": "Find tickets open over 3 days",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find tickets open over 3 days": {
+      "main": [
+        [
+          {
+            "node": "One item per stuck ticket",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "One item per stuck ticket": {
+      "main": [
+        [
+          {
+            "node": "Kipps Voice Agent: update call",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
