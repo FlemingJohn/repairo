@@ -57,7 +57,7 @@ Create a demo ticket and a fresh link: `npm run video-help:test-link`
 | Voice notes support + text-to-speech | Tamil/Hindi/English mixed voice notes in, voice replies out |
 | Image understanding | Reads error codes, models and invoice dates from photos |
 | Knowledge Base | Error-code meanings, safe troubleshooting steps, warranty policy |
-| API Functions | `report_issue`, `start_guided_repair_call`, `submit_technician_report`, `check_feedback_escalation`, `report_call_outcome` |
+| API Functions | `report_issue`, `start_guided_repair_call`, `submit_technician_report`, `report_call_outcome`; the booking and rating forms call Repairo from Kipps Flow Agents |
 | Built-in functions | Find Contact by Field, Tag Contact, Jump to Flow, Assign to Human Agent |
 | WhatsApp Flow Agent | Booking flow: date, time slot, confirmation |
 | **Voice Agent** | Guided repair call and update calls, using contact fields in its prompt, with warm transfer to a human |
@@ -161,9 +161,9 @@ repairo/
 | `POST /issue-reports` | Service Agent → `report_issue` | API key |
 | `POST /guided-repair-calls` | Service Agent → `start_guided_repair_call` | API key |
 | `POST /guided-call-outcomes` | Voice Agent → `report_call_outcome` | API key |
-| `POST /visit-bookings` | Booking Flow | API key |
+| `POST /visit-bookings` | Booking Flow (Meta Flow form: day, time slot, note) | API key |
 | `POST /technician-reports` | Service Agent → `submit_technician_report` | API key |
-| `POST /feedback` | Service Agent → `check_feedback_escalation` | API key |
+| `POST /feedback` | Rating Flow (Meta Flow form: working now, rating, comment) | API key |
 | `POST /open-ticket-checks` | n8n daily schedule | API key |
 | `POST /service-manager-alerts` | n8n decision branches (safety risk, repeat fault, needs review, low rating) | API key |
 | `POST /kipps-events` | Kipps call webhooks (transcripts and call results, stored as traces) | API key |
