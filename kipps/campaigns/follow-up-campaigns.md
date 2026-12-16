@@ -28,7 +28,7 @@ The customer replies to this template, and the Service Agent opens the Booking F
 | Contact trigger | Filter: `ticket_status` equals `resolved` |
 | WhatsApp template | Template `feedback_request`. Delay: Dynamic, until `follow_up_date` |
 
-The customer's rating reply goes to the Service Agent, which calls `check_feedback_escalation`.
+The customer's reply goes to the Service Agent, which opens the rating form (`open_rating_form`, see `../rating-flow.md`).
 
 ## Note
 
