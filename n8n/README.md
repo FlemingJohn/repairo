@@ -10,7 +10,7 @@ Business rules run in the Repairo server. n8n connects Kipps to the server and s
 | 3 | Voice Agent tool `report_call_outcome` | Webhook → Repairo `/guided-call-outcomes` → reply |
 | 4 | Booking Flow `confirm_visit_booking` | Webhook → Repairo `/visit-bookings` → reply |
 | 5 | Kipps tool `submit_technician_report` | Webhook → Repairo `/technician-reports` → reply |
-| 6 | Kipps tool `check_feedback_escalation` | Webhook → Repairo `/feedback` → reply |
+| 6 | Kipps Rating Flow (rating form) | Webhook → Repairo `/feedback` → reply |
 | 7 | Every day at 9 AM | Repairo `/open-ticket-checks` → one item per ticket → **Kipps.AI node: update call** |
 
 ## Webhook URLs for the Kipps API Functions
@@ -24,7 +24,7 @@ Use the **Production URL** shown on each webhook node (workflow must be active):
 | `report_call_outcome` | `/webhook/repairo/call-outcome` |
 | `confirm_visit_booking` | `/webhook/repairo/visit-booking` |
 | `submit_technician_report` | `/webhook/repairo/technician-report` |
-| `check_feedback_escalation` | `/webhook/repairo/feedback` |
+| Rating Flow, API / Webhook node | `/webhook/repairo/feedback` |
 
 Kipps must reach these URLs over the internet, so n8n needs a public URL (n8n Cloud, or a tunnel for local n8n).
 
