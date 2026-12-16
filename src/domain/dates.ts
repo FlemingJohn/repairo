@@ -7,3 +7,11 @@ export function addDays(date: Date, days: number): Date {
 export function toDateText(date: Date): string {
   return date.toISOString().slice(0, 10);
 }
+
+export function todayInIndia(now: Date): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(now);
+}
+
+export function isAfterToday(dateText: string, todayText: string): boolean {
+  return dateText > todayText;
+}
