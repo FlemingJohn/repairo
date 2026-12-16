@@ -11,7 +11,7 @@ Copy the text from each file into Kipps.
 | 4 | Knowledge Base documents | `knowledge-base/` |
 | 5 | WhatsApp AI Agent "Repairo Service Agent": pick the Knowledge Base, connect your WhatsApp number | `whatsapp-agent/` |
 | 6 | WhatsApp templates: agent menu → Template (only shows once the agent has a WhatsApp number). Meta approval takes time | `whatsapp-templates.md` |
-| 7 | WhatsApp Flow Agent "Repairo Booking Flow" | `booking-flow.md` |
+| 7 | Meta Flow forms + Flow Agents "Repairo Booking Flow" and "Repairo Rating Flow" | `booking-flow.md`, `rating-flow.md`, `meta-flows/` |
 | 8 | Voice Agent "Repairo Guided Repair" | `voice-agent/` |
 | 9 | Follow-up campaigns: visit reminder, feedback, payment received | `campaigns/` |
 
