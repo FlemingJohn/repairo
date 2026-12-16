@@ -9,7 +9,7 @@ const alertReasonText = {
   safety_risk: "Safety risk reported",
   repeat_fault: "Same fault again within 30 days",
   human_review: "Diagnosis unclear, needs a person",
-  low_rating: "Low rating after the repair",
+  low_rating: "Customer unhappy after the repair",
 };
 
 const serviceManagerAlertShape = z.object({
