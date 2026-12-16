@@ -3,7 +3,7 @@ import { z } from "zod";
 import {
   findServiceTicket,
   hasSameFaultWithin30Days,
-  recordTicketRating,
+  recordTicketFeedback,
   setTicketStatus,
 } from "../database/service-tickets-repository.js";
 import { findEscalationReasons } from "../domain/find-escalation-reasons.js";
@@ -15,6 +15,8 @@ const noErrorCode = "none";
 const feedbackShape = z.object({
   ticketId: z.string(),
   rating: z.number().int().min(1).max(5),
+  isWorking: z.boolean(),
+  comment: z.string().max(300).optional(),
 });
 
 export async function feedbackRoute(server: FastifyInstance): Promise<void> {
@@ -22,19 +24,20 @@ export async function feedbackRoute(server: FastifyInstance): Promise<void> {
     const feedback = feedbackShape.parse(request.body);
     const trace: TraceContext = {
       ticketId: feedback.ticketId,
-      agentName: "repairo_service_agent",
-      toolName: "check_feedback_escalation",
+      agentName: "repairo_rating_flow",
+      toolName: "submit_rating_form",
     };
     const ticket = await findServiceTicket(feedback.ticketId);
-    await recordTicketRating(ticket.ticketId, feedback.rating);
+    const feedbackComment = feedback.comment === undefined ? null : feedback.comment;
+    await recordTicketFeedback(ticket.ticketId, feedback.rating, feedback.isWorking, feedbackComment);
 
     const hasErrorCode = ticket.errorCode !== noErrorCode;
     const sameFaultWithin30Days =
       hasErrorCode &&
       (await hasSameFaultWithin30Days(ticket.customerPhone, ticket.applianceType, ticket.errorCode, ticket.ticketId));
 
-    const reasons = await runTracedStep(trace, "find_escalation_reasons", { rating: feedback.rating, sameFaultWithin30Days }, () =>
-      findEscalationReasons({ rating: feedback.rating, sameFaultWithin30Days }),
+    const reasons = await runTracedStep(trace, "find_escalation_reasons", { rating: feedback.rating, isWorking: feedback.isWorking, sameFaultWithin30Days }, () =>
+      findEscalationReasons({ rating: feedback.rating, isWorking: feedback.isWorking, sameFaultWithin30Days }),
     );
     const shouldEscalate = reasons.length > 0;
 
@@ -45,6 +48,7 @@ export async function feedbackRoute(server: FastifyInstance): Promise<void> {
     await runTracedStep(trace, "save_kipps_contact", { shouldEscalate }, () =>
       saveContactFields(ticket.customerPhone, {
         rating: feedback.rating,
+        is_working: feedback.isWorking,
         ticket_status: shouldEscalate ? "escalated" : "resolved",
         escalation_reasons: reasons.join(", "),
       }),
