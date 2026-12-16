@@ -1,0 +1,26 @@
+import type { FastifyInstance } from "fastify";
+import { z } from "zod";
+import { findServiceTicket } from "../database/service-tickets-repository.js";
+import type { TraceContext } from "../traces/run-traced-step.js";
+import { finishGuidedHelp } from "../workflows/finish-guided-help.js";
+
+const guidedCallOutcomeShape = z.object({
+  ticketId: z.string(),
+  isFixed: z.boolean(),
+  callSummary: z.string(),
+});
+
+export async function guidedCallOutcomeRoute(server: FastifyInstance): Promise<void> {
+  server.post("/guided-call-outcomes", async (request) => {
+    const outcome = guidedCallOutcomeShape.parse(request.body);
+    const trace: TraceContext = {
+      ticketId: outcome.ticketId,
+      agentName: "repairo_guided_repair",
+      toolName: "report_call_outcome",
+    };
+    const ticket = await findServiceTicket(outcome.ticketId);
+    const result = await finishGuidedHelp(trace, ticket, outcome.isFixed, outcome.callSummary);
+
+    return { ticketId: ticket.ticketId, ...result };
+  });
+}
