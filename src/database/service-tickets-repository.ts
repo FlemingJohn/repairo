@@ -1,4 +1,4 @@
-import type { ApplianceType, ServiceTicket, TicketStatus } from "../types.js";
+import type { ApplianceType, ServiceTicket, TicketStatus, VisitSlot } from "../types.js";
 import { database } from "./database-connection.js";
 
 type ServiceTicketRow = {
@@ -85,10 +85,10 @@ export async function assignTechnician(ticketId: string, technicianId: number): 
   await database`update service_tickets set technician_id = ${technicianId} where ticket_id = ${ticketId}`;
 }
 
-export async function recordVisitBooking(ticketId: string, visitDate: string): Promise<void> {
+export async function recordVisitBooking(ticketId: string, visitDate: string, visitSlot: VisitSlot, visitNote: string | null): Promise<void> {
   await database`
     update service_tickets
-    set ticket_status = 'visit_booked', visit_date = ${visitDate}
+    set ticket_status = 'visit_booked', visit_date = ${visitDate}, visit_slot = ${visitSlot}, visit_note = ${visitNote}
     where ticket_id = ${ticketId}
   `;
 }
@@ -117,8 +117,12 @@ export async function recordPaymentReceived(ticketId: string, amountPaidRupees: 
   `;
 }
 
-export async function recordTicketRating(ticketId: string, rating: number): Promise<void> {
-  await database`update service_tickets set rating = ${rating} where ticket_id = ${ticketId}`;
+export async function recordTicketFeedback(ticketId: string, rating: number, isWorking: boolean, feedbackComment: string | null): Promise<void> {
+  await database`
+    update service_tickets
+    set rating = ${rating}, is_working = ${isWorking}, feedback_comment = ${feedbackComment}
+    where ticket_id = ${ticketId}
+  `;
 }
 
 export async function findTicketsOpenLongerThan(days: number): Promise<ServiceTicket[]> {
