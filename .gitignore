@@ -1,0 +1,11 @@
+node_modules
+dist
+.env
+.n8n-local
+n8n/workflows/*.local.json
+landing/node_modules
+landing/dist
+supabase/.temp
+supabase/.branches
+launch-video/
+design-references/
