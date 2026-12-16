@@ -51,8 +51,13 @@ export type TechnicianReport = {
 
 export type EscalationCheck = {
   rating: number;
+  isWorking: boolean;
   sameFaultWithin30Days: boolean;
 };
+
+export const visitSlots = ["morning", "afternoon", "evening"] as const;
+
+export type VisitSlot = (typeof visitSlots)[number];
 
 export type SparePart = {
   partKey: string;
