@@ -221,6 +221,18 @@ Expected:
 
 API keys have no scopes (`POST /tenant/api-key/` takes only a name), so a user cannot grant more access themselves.
 
+**Root cause (confirmed 16 Dec 2026)**
+The difference is which authenticator each endpoint registers. Sending the same request with different `Authorization` headers shows it:
+
+| Endpoint | `Api-Key <key>` | `Bearer <any token>` |
+|---|---|---|
+| `POST /integrations/whatsapp-template-create/` | "Authentication credentials were not provided." (the Api-Key header is ignored) | "Given token not valid for any token type" (a JWT authenticator runs) |
+| `GET /integrations/get-whatsapp-templates/` | 200 | also runs the JWT authenticator |
+
+So the create, sync, agent and Knowledge Base endpoints accept **only** the dashboard JWT (session login), while the read endpoints accept **both** the API key and the JWT. Re-tested after connecting a WhatsApp agent: `whatsapp-template-create` and `whatsapp-templates-sync` still return 401 with the API key.
+
+**Effect:** templates, Meta Flow forms, the WhatsApp agent and Knowledge Base uploads cannot be created through the Developer API; they require the dashboard. This contradicts the hackathon framing of building "via API".
+
 The docs promise more than the key does. The FAQ on https://docs.kipps.ai/developer-api says the key "is account-level and grants full API access" and covers "all endpoints documented in the Kipps.AI API reference, including managing agents". In practice the WhatsApp agent endpoints reject it, and the page links to no API reference (the reference exists at `/api/docs/` but is not linked, see #6). The credential test on the same page, `GET https://backend.kipps.ai/test/`, works as documented.
 
 ---
