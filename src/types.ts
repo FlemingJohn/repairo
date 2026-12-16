@@ -1,0 +1,90 @@
+export const applianceTypes = [
+  "air_conditioner",
+  "refrigerator",
+  "washing_machine",
+  "television",
+  "inverter",
+] as const;
+
+export type ApplianceType = (typeof applianceTypes)[number];
+
+export type WarrantyStatus = "in_warranty" | "out_of_warranty";
+
+export type RepairAction =
+  | "urgent_safety_escalation"
+  | "repeat_fault_escalation"
+  | "human_review"
+  | "guided_repair_call"
+  | "book_free_visit"
+  | "book_paid_visit";
+
+export type TicketStatus =
+  | RepairAction
+  | "guided_call_started"
+  | "payment_received"
+  | "visit_booked"
+  | "resolved"
+  | "escalated";
+
+export type IssueReport = {
+  customerPhone: string;
+  applianceType: ApplianceType;
+  applianceModel: string;
+  errorCode: string;
+  errorCodeMeaning: string;
+  problemDescription: string;
+  purchaseDate: string;
+};
+
+export type Diagnosis = {
+  safetyRiskProbability: number;
+  customerCanFixProbability: number;
+  likelyPart: string;
+  likelyPartConfidence: number;
+};
+
+export type TechnicianReport = {
+  isProblemSolved: boolean;
+  partUsed: string;
+  needsCheckAtNextService: boolean;
+};
+
+export type EscalationCheck = {
+  rating: number;
+  sameFaultWithin30Days: boolean;
+};
+
+export type SparePart = {
+  partKey: string;
+  partName: string;
+  partPriceRupees: number | null;
+  visitChargeRupees: number | null;
+};
+
+export type RepairQuote = {
+  partName: string;
+  partPriceRupees: number;
+  visitChargeRupees: number;
+  totalRupees: number;
+};
+
+export type ServiceTicket = {
+  ticketId: string;
+  customerPhone: string;
+  applianceType: ApplianceType;
+  model: string;
+  errorCode: string;
+  errorCodeMeaning: string;
+  problemDescription: string;
+  warrantyStatus: WarrantyStatus | null;
+  likelyPart: string | null;
+  repairAction: RepairAction;
+  ticketStatus: TicketStatus;
+  createdAt: Date;
+};
+
+export type Technician = {
+  id: number;
+  name: string;
+  phone: string;
+};
