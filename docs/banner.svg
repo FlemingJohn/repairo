@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 240" role="img" aria-label="Repairo banner">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0f1a15"/>
+      <stop offset="0.5" stop-color="#146b3d"/>
+      <stop offset="1" stop-color="#1f9d57"/>
+    </linearGradient>
+    <linearGradient id="chip" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#e3f6dc" stop-opacity="0.22"/>
+      <stop offset="1" stop-color="#e3f6dc" stop-opacity="0.08"/>
+    </linearGradient>
+    <filter id="soft" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="3" stdDeviation="6" flood-color="#0f1a15" flood-opacity="0.3"/>
+    </filter>
+  </defs>
+
+  <rect width="1040" height="240" rx="24" fill="url(#bg)"/>
+  <g opacity="0.1" fill="#e3f6dc">
+    <circle cx="930" cy="40" r="120"/>
+    <circle cx="90" cy="220" r="90"/>
+  </g>
+
+  <!-- emblem: chat bubble + R monogram, app mint/green/amber -->
+  <g transform="translate(70,70)" filter="url(#soft)">
+    <rect width="100" height="100" rx="24" fill="url(#chip)" stroke="#e3f6dc" stroke-opacity="0.4"/>
+    <path d="M22 26 h56 a12 12 0 0 1 12 12 v24 a12 12 0 0 1 -12 12 h-30 l-14 12 v-12 h-12 a12 12 0 0 1 -12 -12 v-24 a12 12 0 0 1 12 -12 z" fill="#ffffff"/>
+    <text x="50" y="62" font-family="'Instrument Serif',Georgia,serif" font-size="40" fill="#146b3d" text-anchor="middle">R</text>
+    <circle cx="82" cy="24" r="8" fill="#ffb020"/>
+  </g>
+
+  <text x="200" y="114" font-family="'Instrument Serif',Georgia,serif" font-size="68" fill="#ffffff">Repairo</text>
+  <text x="202" y="152" font-family="'Instrument Sans',system-ui,'Segoe UI',sans-serif" font-size="22" font-weight="500" fill="#e3f6dc">Voice-first appliance after-sales service on WhatsApp</text>
+
+  <g transform="translate(202,178)" font-family="'Instrument Sans',system-ui,'Segoe UI',sans-serif" font-size="14" font-weight="600">
+    <g>
+      <rect width="232" height="32" rx="16" fill="url(#chip)" stroke="#e3f6dc" stroke-opacity="0.35"/>
+      <text x="116" y="21" text-anchor="middle" fill="#ffffff">Kipps.AI Hackathon · Season 2</text>
+    </g>
+    <g transform="translate(246,0)">
+      <rect width="182" height="32" rx="16" fill="url(#chip)" stroke="#e3f6dc" stroke-opacity="0.35"/>
+      <text x="91" y="21" text-anchor="middle" fill="#ffffff">Track: Customer Support</text>
+    </g>
+    <g transform="translate(442,0)">
+      <rect width="262" height="32" rx="16" fill="#ffb020"/>
+      <text x="131" y="21" text-anchor="middle" fill="#102016">All Indian languages · Hindi · Tamil</text>
+    </g>
+  </g>
+</svg>
