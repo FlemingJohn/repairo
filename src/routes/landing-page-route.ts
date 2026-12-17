@@ -51,4 +51,14 @@ export async function landingPageRoute(server: FastifyInstance, options: Landing
   server.get("/favicon.ico", async (request, reply) => {
     return reply.status(204).send();
   });
+
+  const faviconSvg = readFileSync(join(options.landingFolder, "favicon.svg"));
+
+  server.get("/favicon.svg", async (request, reply) => {
+    return reply.type("image/svg+xml").header("Cache-Control", `public, max-age=${oneYearInSeconds}`).send(faviconSvg);
+  });
+
+  server.get("/landing/favicon.svg", async (request, reply) => {
+    return reply.type("image/svg+xml").header("Cache-Control", `public, max-age=${oneYearInSeconds}`).send(faviconSvg);
+  });
 }
