@@ -14,8 +14,8 @@ const noErrorCode = "none";
 
 const feedbackShape = z.object({
   ticketId: z.string(),
-  rating: z.number().int().min(1).max(5),
-  isWorking: z.boolean(),
+  rating: z.coerce.number().int().min(1).max(5),
+  isWorking: z.union([z.boolean(), z.enum(["true", "false"]).transform((value) => value === "true")]),
   comment: z.string().max(300).optional(),
 });
 
