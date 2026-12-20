@@ -34,13 +34,24 @@ export type IssueReport = {
   errorCodeMeaning: string;
   problemDescription: string;
   purchaseDate: string;
+  mediaUrls: string[];
 };
 
-export type Diagnosis = {
-  safetyRiskProbability: number;
-  customerCanFixProbability: number;
-  likelyPart: string;
-  likelyPartConfidence: number;
+export const issueOutcomes = ["fixable_now", "needs_technician", "dangerous", "need_more_info"] as const;
+
+export type IssueOutcome = (typeof issueOutcomes)[number];
+
+export type RepairStep = {
+  instruction: string;
+  label: string;
+  box: [number, number, number, number];
+};
+
+export type IssueReasoning = {
+  outcome: IssueOutcome;
+  likelyPart: string | null;
+  steps: RepairStep[];
+  reason: string;
 };
 
 export type TechnicianReport = {
