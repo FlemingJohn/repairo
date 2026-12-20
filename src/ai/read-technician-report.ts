@@ -1,33 +1,55 @@
+import { GoogleGenAI, Type } from "@google/genai";
+import { environmentVariables } from "../config/environment-variables.js";
 import type { TechnicianReport } from "../types.js";
-import { askGeminiDecisions, readChoice, readYesProbability } from "./ask-gemini-decisions.js";
 
-const yesThreshold = 0.5;
+const gemini = new GoogleGenAI({ apiKey: environmentVariables.geminiApiKey, httpOptions: { apiVersion: "v1beta" } });
+const reasoningModel = "gemini-flash-latest";
+
+const technicianReportSchema = {
+  type: Type.OBJECT,
+  properties: {
+    isProblemSolved: { type: Type.BOOLEAN },
+    partUsed: { type: Type.STRING },
+    needsCheckAtNextService: { type: Type.BOOLEAN },
+  },
+  required: ["isProblemSolved", "partUsed", "needsCheckAtNextService"],
+};
+
+type RawTechnicianReport = { isProblemSolved: boolean; partUsed: string; needsCheckAtNextService: boolean };
 
 export async function readTechnicianReport(
   technicianVoiceNoteText: string,
   sparePartChoices: Record<string, string>,
 ): Promise<TechnicianReport> {
-  const input = `Technician job update (may mix Tamil, Hindi and English): ${technicianVoiceNoteText}`;
+  const partList = Object.entries(sparePartChoices)
+    .map(([key, name]) => `- ${key}: ${name}`)
+    .join("\n");
+  const prompt = [
+    "Read this technician job update (it may mix Tamil, Hindi and English).",
+    `Update: ${technicianVoiceNoteText}`,
+    "",
+    "Answer:",
+    "- isProblemSolved: true if the technician says the appliance is working properly now.",
+    "- partUsed: the single part key the technician replaced or used, from this list:",
+    partList,
+    "- needsCheckAtNextService: true if the technician mentions something to check again at the next service.",
+  ].join("\n");
 
-  const answers = await askGeminiDecisions(input, {
-    is_problem_solved: {
-      type: "noul",
-      instructions: "Does the technician say the appliance is working properly now?",
-    },
-    part_used: {
-      type: "choice",
-      instructions: "Which spare part did the technician replace or use?",
-      criteria: sparePartChoices,
-    },
-    needs_check_at_next_service: {
-      type: "noul",
-      instructions: "Does the technician mention something that should be checked again at the next service?",
-    },
+  const response = await gemini.models.generateContent({
+    model: reasoningModel,
+    contents: [{ role: "user", parts: [{ text: prompt }] }],
+    config: { temperature: 0.2, responseMimeType: "application/json", responseSchema: technicianReportSchema },
   });
 
+  const text = response.text;
+  if (text === undefined) {
+    throw new Error("Gemini returned no technician report");
+  }
+  const raw = JSON.parse(text) as RawTechnicianReport;
+
   return {
-    isProblemSolved: readYesProbability(answers, "is_problem_solved") >= yesThreshold,
-    partUsed: readChoice(answers, "part_used").choice,
-    needsCheckAtNextService: readYesProbability(answers, "needs_check_at_next_service") >= yesThreshold,
+    isProblemSolved: raw.isProblemSolved,
+    partUsed: raw.partUsed,
+    needsCheckAtNextService: raw.needsCheckAtNextService,
   };
 }
