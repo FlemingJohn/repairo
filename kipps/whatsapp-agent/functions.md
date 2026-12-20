@@ -16,14 +16,14 @@ Every API Function uses:
 
 | Payload field | Type | Description |
 |---|---|---|
-| customerPhone | string | Customer's WhatsApp number with country code |
-| applianceType | string | One of: air_conditioner, refrigerator, washing_machine, television, inverter |
-| applianceModel | string | Model from the photo or the customer |
-| errorCode | string | Code on the display, or "none" |
-| errorCodeMeaning | string | Meaning from the Knowledge Base, or "none" |
-| problemDescription | string | The problem in the customer's own words |
-| purchaseDate | string | Purchase date from the invoice, format YYYY-MM-DD |
-| mediaUrls | array of string | Optional. URLs of the appliance photo or video the customer sent |
+| customerPhone | string | Required. Customer's WhatsApp number with country code |
+| applianceType | string | Required. One of: air_conditioner, refrigerator, washing_machine, television, inverter |
+| problemDescription | string | Required. The problem in the customer's own words |
+| applianceModel | string | Optional. Model from the photo or the customer |
+| errorCode | string | Optional. Code on the display (leave out if none) |
+| errorCodeMeaning | string | Optional. Meaning from the Knowledge Base |
+| purchaseDate | string | Optional. From the invoice, YYYY-MM-DD. Only needed to book a technician visit |
+| mediaUrls | string | Optional. URL of the appliance photo or video the customer sent |
 
 Returns: `ticketId`, `action`, `outcome`, `steps` (repair steps with an instruction per step, for a fixable fault), `videoHelpUrl` (live video help), `markedImageUrl` (the customer's photo with the fix marked, when a photo was sent), `warrantyStatus`, `isRepeatFault`, `technicianVisit` (with `quote` and `paymentLinkUrl` for paid visits), `messageForCustomer`.
 
