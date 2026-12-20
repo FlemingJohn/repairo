@@ -16,11 +16,9 @@ export function App() {
           <HeroSection />
         </main>
       </div>
+      <HowItWorksSection />
       <Reveal>
         <SafetySection />
-      </Reveal>
-      <Reveal>
-        <HowItWorksSection />
       </Reveal>
       <Reveal>
         <VideoHelpSection />
