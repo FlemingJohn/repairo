@@ -20,12 +20,12 @@
     <circle cx="90" cy="220" r="90"/>
   </g>
 
-  <!-- emblem: chat bubble + R monogram, app mint/green/amber -->
+  <!-- emblem: wrench mark, matching the website logo -->
   <g transform="translate(70,70)" filter="url(#soft)">
     <rect width="100" height="100" rx="24" fill="url(#chip)" stroke="#e3f6dc" stroke-opacity="0.4"/>
-    <path d="M22 26 h56 a12 12 0 0 1 12 12 v24 a12 12 0 0 1 -12 12 h-30 l-14 12 v-12 h-12 a12 12 0 0 1 -12 -12 v-24 a12 12 0 0 1 12 -12 z" fill="#ffffff"/>
-    <text x="50" y="62" font-family="'Instrument Serif',Georgia,serif" font-size="40" fill="#146b3d" text-anchor="middle">R</text>
-    <circle cx="82" cy="24" r="8" fill="#ffb020"/>
+    <svg x="24" y="24" width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L4 17v3h3l5.3-5.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z" />
+    </svg>
   </g>
 
   <text x="200" y="114" font-family="'Instrument Serif',Georgia,serif" font-size="68" fill="#ffffff">Repairo</text>
