@@ -203,16 +203,16 @@ function addSectionNote(title: string, lines: string[], position: [number, numbe
 
 function addReportIssueSection(sectionY: number): void {
   addKippsWebhook("WhatsApp: customer reports a problem", "repairo/report-issue", sectionY);
-  addRepairoCall("Gemini diagnosis + warranty", "/issue-reports", [column(1), sectionY], "={{ JSON.stringify($json.body) }}");
+  addRepairoCall("Gemini reasoning + warranty", "/issue-reports", [column(1), sectionY], "={{ JSON.stringify($json.body) }}");
   addReplyToKipps("Reply to WhatsApp agent", [column(2), sectionY]);
-  connect("WhatsApp: customer reports a problem", "Gemini diagnosis + warranty");
-  connect("Gemini diagnosis + warranty", "Reply to WhatsApp agent");
+  connect("WhatsApp: customer reports a problem", "Gemini reasoning + warranty");
+  connect("Gemini reasoning + warranty", "Reply to WhatsApp agent");
 
   const branches: Branch[] = [
     { outputName: "Safety risk", matchValue: "urgent_safety_escalation", targetNode: "Alert manager: safety risk" },
     { outputName: "Repeat fault", matchValue: "repeat_fault_escalation", targetNode: "Alert manager: repeat fault" },
     { outputName: "Unclear", matchValue: "human_review", targetNode: "Alert manager: needs review" },
-    { outputName: "Customer can fix", matchValue: "guided_repair_call", targetNode: "Agent offers video help or a call" },
+    { outputName: "Customer can fix", matchValue: "guided_repair_call", targetNode: "Agent sends steps, offers Gemini Live or a call" },
     { outputName: "Free visit", matchValue: "book_free_visit", targetNode: "Agent opens the booking form" },
     { outputName: "Paid visit", matchValue: "book_paid_visit", targetNode: "Agent sends quote + payment link" },
   ];
@@ -330,7 +330,7 @@ function branchSpan(branchCount: number): number {
   return (branchCount - 1) * branchSpacing;
 }
 
-const reportTop = placeSection("1. Report and diagnose", ["Voice note or photo on WhatsApp, Gemini Decisions diagnosis, warranty rule, then one decision with six branches."], 4, branchSpan(6));
+const reportTop = placeSection("1. Report and diagnose", ["Voice note, photo, PDF or video on WhatsApp; one Gemini reasoning call (outcome + repair steps); warranty by date; then one decision with six branches."], 4, branchSpan(6));
 addReportIssueSection(reportTop + branchSpan(6) / 2);
 
 const guidedCallTop = placeSection("2. Fix it together", ["The customer agrees to a guided call; the Kipps Voice Agent calls them."], 5, 0);
