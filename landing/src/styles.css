@@ -38,7 +38,7 @@ em {
 }
 
 .page {
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 .hero-background {
@@ -685,12 +685,24 @@ em {
 
 .safety {
   display: flex;
-  gap: 18px;
+  gap: 20px;
   align-items: flex-start;
-  padding: 30px 32px;
-  border-radius: 20px;
-  background: #fff3d6;
+  padding: 32px 36px;
+  border-radius: 22px;
+  background: linear-gradient(180deg, #fff6e0 0%, #fff0cf 100%);
+  border: 1px solid #f4e2b2;
   color: #6b4700;
+}
+
+.safety > svg {
+  box-sizing: border-box;
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  padding: 8px;
+  border-radius: 12px;
+  background: #ffe3a3;
+  color: #9a5b00;
 }
 
 .safety h2 {
@@ -787,12 +799,21 @@ em {
   }
 }
 
+.working-scroll {
+  position: relative;
+  margin-top: 40px;
+}
+
+.working-sticky {
+  position: sticky;
+  top: 88px;
+}
+
 .working-preview {
-  margin-top: 56px;
   display: grid;
   grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
   gap: 40px;
-  align-items: start;
+  align-items: center;
 }
 
 .working-steps {
@@ -1359,16 +1380,23 @@ em {
 }
 
 @media (max-width: 960px) {
+  .working-scroll {
+    height: auto !important;
+  }
+
+  .working-sticky {
+    position: static;
+  }
+
   .working-preview {
     grid-template-columns: minmax(0, 1fr);
   }
 
   .working-stage {
     order: -1;
-    min-height: 0;
+    min-height: 420px;
     padding: 20px;
   }
-
 }
 
 .reveal {
