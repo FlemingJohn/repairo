@@ -28,13 +28,18 @@ const issueReportShape = z.object({
   errorCodeMeaning: z.string(),
   problemDescription: z.string(),
   purchaseDate: z.string().date(),
-  mediaUrls: z.array(z.string().url()).optional(),
+  mediaUrls: z.union([z.string(), z.array(z.string())]).optional(),
 });
+
+function normalizeMediaUrls(value: string | string[] | undefined): string[] {
+  const list = value === undefined ? [] : Array.isArray(value) ? value : [value];
+  return list.filter((url) => url.trim().length > 0);
+}
 
 export async function issueReportRoute(server: FastifyInstance): Promise<void> {
   server.post("/issue-reports", async (request) => {
     const parsed = issueReportShape.parse(request.body);
-    const issueReport = { ...parsed, mediaUrls: parsed.mediaUrls ?? [] };
+    const issueReport = { ...parsed, mediaUrls: normalizeMediaUrls(parsed.mediaUrls) };
     const trace: TraceContext = {
       ticketId: createTicketId(),
       agentName: "repairo_service_agent",
