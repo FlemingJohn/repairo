@@ -3,10 +3,13 @@ import { z } from "zod";
 import { reasonAboutIssue } from "../ai/reason-about-issue.js";
 import { createServiceTicket, hasSameFaultWithin30Days } from "../database/service-tickets-repository.js";
 import { listSparePartChoices } from "../database/spare-parts-repository.js";
+import { environmentVariables } from "../config/environment-variables.js";
 import { checkWarrantyStatus } from "../domain/check-warranty-status.js";
 import { createTicketId } from "../domain/create-ticket-id.js";
 import { customerMessageForAction } from "../domain/customer-messages.js";
 import { decideNextRepairAction } from "../domain/decide-next-repair-action.js";
+import { drawMarkedImage } from "../guided-image/draw-marked-image.js";
+import { storeMarkedImage } from "../guided-image/marked-image-store.js";
 import { fetchMedia } from "../media/fetch-media.js";
 import { saveContactFields } from "../kipps/save-contact-fields.js";
 import { runTracedStep, type TraceContext } from "../traces/run-traced-step.js";
@@ -104,6 +107,16 @@ export async function issueReportRoute(server: FastifyInstance): Promise<void> {
     const technicianVisit = visitPlan === null ? null : await confirmTechnicianVisit(trace, issueReport.customerPhone, visitPlan);
     const videoHelpUrl = action === "guided_repair_call" ? createVideoHelpUrl(trace.ticketId) : null;
 
+    const firstImage = media.find((item) => item.mimeType.startsWith("image/"));
+    const markedImageUrl =
+      action === "guided_repair_call" && reasoning.steps.length > 0 && firstImage !== undefined
+        ? await runTracedStep(trace, "draw_marked_image", { steps: reasoning.steps.length }, async () => {
+            const png = await drawMarkedImage(Buffer.from(firstImage.base64, "base64"), reasoning.steps);
+            const token = storeMarkedImage(png);
+            return `${environmentVariables.repairoPublicUrl}/marked-images/${token}`;
+          })
+        : null;
+
     return {
       ticketId: trace.ticketId,
       action,
@@ -113,6 +126,7 @@ export async function issueReportRoute(server: FastifyInstance): Promise<void> {
       steps: reasoning.steps,
       technicianVisit,
       videoHelpUrl,
+      markedImageUrl,
       messageForCustomer: customerMessageForAction[action],
     };
   });
