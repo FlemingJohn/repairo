@@ -29,6 +29,10 @@ describe("decideNextRepairAction", () => {
   it("books a paid visit out of warranty", () => {
     expect(decideNextRepairAction("needs_technician", "out_of_warranty", false, "temperature_sensor")).toBe("book_paid_visit");
   });
+
+  it("asks for the purchase date when a technician is needed but the warranty is unknown", () => {
+    expect(decideNextRepairAction("needs_technician", null, false, "temperature_sensor")).toBe("need_purchase_date");
+  });
 });
 
 describe("decideVisitAction", () => {
