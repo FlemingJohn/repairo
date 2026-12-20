@@ -1,16 +1,16 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { diagnoseApplianceIssue } from "../ai/diagnose-appliance-issue.js";
+import { reasonAboutIssue } from "../ai/reason-about-issue.js";
 import { createServiceTicket, hasSameFaultWithin30Days } from "../database/service-tickets-repository.js";
 import { listSparePartChoices } from "../database/spare-parts-repository.js";
 import { checkWarrantyStatus } from "../domain/check-warranty-status.js";
 import { createTicketId } from "../domain/create-ticket-id.js";
 import { customerMessageForAction } from "../domain/customer-messages.js";
 import { decideNextRepairAction } from "../domain/decide-next-repair-action.js";
-import { detectSafetyRisk } from "../domain/detect-safety-risk.js";
+import { fetchMedia } from "../media/fetch-media.js";
 import { saveContactFields } from "../kipps/save-contact-fields.js";
 import { runTracedStep, type TraceContext } from "../traces/run-traced-step.js";
-import { applianceTypes, type IssueReport } from "../types.js";
+import { applianceTypes } from "../types.js";
 import { createVideoHelpUrl } from "../video-help/video-help-url.js";
 import { confirmTechnicianVisit } from "../workflows/confirm-technician-visit.js";
 import { planTechnicianVisit } from "../workflows/plan-technician-visit.js";
@@ -25,55 +25,30 @@ const issueReportShape = z.object({
   errorCodeMeaning: z.string(),
   problemDescription: z.string(),
   purchaseDate: z.string().date(),
+  mediaUrls: z.array(z.string().url()).optional(),
 });
-
-async function escalateForSafety(issueReport: IssueReport, trace: TraceContext) {
-  await runTracedStep(trace, "save_service_ticket", { action: "urgent_safety_escalation" }, () =>
-    createServiceTicket({
-      ticketId: trace.ticketId,
-      customerPhone: issueReport.customerPhone,
-      applianceType: issueReport.applianceType,
-      model: issueReport.applianceModel,
-      errorCode: issueReport.errorCode,
-      errorCodeMeaning: issueReport.errorCodeMeaning,
-      problemDescription: issueReport.problemDescription,
-      warrantyStatus: null,
-      likelyPart: null,
-      repairAction: "urgent_safety_escalation",
-      ticketStatus: "urgent_safety_escalation",
-    }),
-  );
-
-  await runTracedStep(trace, "save_kipps_contact", { ticketStatus: "urgent_safety_escalation" }, () =>
-    saveContactFields(issueReport.customerPhone, {
-      ticket_id: trace.ticketId,
-      ticket_status: "urgent_safety_escalation",
-      issue_summary: issueReport.problemDescription,
-    }),
-  );
-
-  return {
-    ticketId: trace.ticketId,
-    action: "urgent_safety_escalation",
-    messageForCustomer: customerMessageForAction.urgent_safety_escalation,
-  };
-}
 
 export async function issueReportRoute(server: FastifyInstance): Promise<void> {
   server.post("/issue-reports", async (request) => {
-    const issueReport = issueReportShape.parse(request.body);
+    const parsed = issueReportShape.parse(request.body);
+    const issueReport = { ...parsed, mediaUrls: parsed.mediaUrls ?? [] };
     const trace: TraceContext = {
       ticketId: createTicketId(),
       agentName: "repairo_service_agent",
       toolName: "report_issue",
     };
 
-    const hasDangerWords = await runTracedStep(trace, "detect_safety_risk", issueReport, () =>
-      detectSafetyRisk(issueReport.problemDescription),
+    const media = await runTracedStep(trace, "fetch_media", { count: issueReport.mediaUrls.length }, () =>
+      fetchMedia(issueReport.mediaUrls),
     );
-    if (hasDangerWords) {
-      return escalateForSafety(issueReport, trace);
-    }
+
+    const sparePartChoices = await runTracedStep(trace, "list_spare_parts", { applianceType: issueReport.applianceType }, () =>
+      listSparePartChoices(issueReport.applianceType),
+    );
+
+    const reasoning = await runTracedStep(trace, "gemini_reasoning", issueReport, () =>
+      reasonAboutIssue(issueReport, sparePartChoices, media),
+    );
 
     const warrantyStatus = await runTracedStep(trace, "check_warranty_status", { purchaseDate: issueReport.purchaseDate }, () =>
       checkWarrantyStatus(new Date(issueReport.purchaseDate), new Date()),
@@ -86,22 +61,15 @@ export async function issueReportRoute(server: FastifyInstance): Promise<void> {
         hasSameFaultWithin30Days(issueReport.customerPhone, issueReport.applianceType, issueReport.errorCode, trace.ticketId),
       ));
 
-    const sparePartChoices = await runTracedStep(trace, "list_spare_parts", { applianceType: issueReport.applianceType }, () =>
-      listSparePartChoices(issueReport.applianceType),
+    const action = await runTracedStep(trace, "decide_repair_action", { outcome: reasoning.outcome, warrantyStatus, isRepeatFault }, () =>
+      decideNextRepairAction(reasoning.outcome, warrantyStatus, isRepeatFault, reasoning.likelyPart),
     );
 
-    const diagnosis = await runTracedStep(trace, "gemini_decision", issueReport, () =>
-      diagnoseApplianceIssue(issueReport, sparePartChoices),
-    );
-
-    const action = await runTracedStep(trace, "decide_repair_action", { warrantyStatus, isRepeatFault, diagnosis }, () =>
-      decideNextRepairAction(warrantyStatus, isRepeatFault, diagnosis),
-    );
-
-    const isVisitAction = action === "book_free_visit" || action === "book_paid_visit";
-    const visitPlan = isVisitAction
-      ? await planTechnicianVisit(trace, issueReport.applianceType, diagnosis.likelyPart, action)
-      : null;
+    const visitAction = action === "book_free_visit" || action === "book_paid_visit" ? action : null;
+    const visitPlan =
+      visitAction !== null && reasoning.likelyPart !== null
+        ? await planTechnicianVisit(trace, issueReport.applianceType, reasoning.likelyPart, visitAction)
+        : null;
 
     await runTracedStep(trace, "save_service_ticket", { action }, () =>
       createServiceTicket({
@@ -113,7 +81,7 @@ export async function issueReportRoute(server: FastifyInstance): Promise<void> {
         errorCodeMeaning: issueReport.errorCodeMeaning,
         problemDescription: issueReport.problemDescription,
         warrantyStatus,
-        likelyPart: diagnosis.likelyPart,
+        likelyPart: reasoning.likelyPart,
         repairAction: action,
         ticketStatus: action,
       }),
@@ -129,7 +97,7 @@ export async function issueReportRoute(server: FastifyInstance): Promise<void> {
         issue_summary: issueReport.problemDescription,
         purchase_date: issueReport.purchaseDate,
         warranty_status: warrantyStatus,
-        likely_part: diagnosis.likelyPart,
+        likely_part: reasoning.likelyPart ?? "none",
       }),
     );
 
@@ -141,7 +109,8 @@ export async function issueReportRoute(server: FastifyInstance): Promise<void> {
       action,
       warrantyStatus,
       isRepeatFault,
-      diagnosis,
+      outcome: reasoning.outcome,
+      steps: reasoning.steps,
       technicianVisit,
       videoHelpUrl,
       messageForCustomer: customerMessageForAction[action],
