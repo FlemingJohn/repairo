@@ -3,7 +3,7 @@ import type { FastifyInstance } from "fastify";
 
 const apiKeyHeader = "x-repairo-api-key";
 const routesWithoutApiKey = ["/", "/robots.txt", "/favicon.ico", "/favicon.svg", "/landing/favicon.svg", "/payment-webhooks", "/health"];
-const routePrefixesWithTheirOwnCheck = ["/video-help/", "/video-help-assets/", "/landing/assets/"];
+const routePrefixesWithTheirOwnCheck = ["/video-help/", "/video-help-assets/", "/landing/assets/", "/marked-images/"];
 
 function needsApiKey(url: string): boolean {
   if (routesWithoutApiKey.includes(url)) {
