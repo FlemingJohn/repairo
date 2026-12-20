@@ -1,24 +1,21 @@
-import type { Diagnosis, RepairAction, WarrantyStatus } from "../types.js";
-
-const safetyRiskThreshold = 0.5;
-const customerCanFixThreshold = 0.6;
-const minimumPartConfidence = 0.5;
+import type { IssueOutcome, RepairAction, WarrantyStatus } from "../types.js";
 
 export function decideNextRepairAction(
+  outcome: IssueOutcome,
   warrantyStatus: WarrantyStatus,
   isRepeatFault: boolean,
-  diagnosis: Diagnosis,
+  likelyPart: string | null,
 ): RepairAction {
-  if (diagnosis.safetyRiskProbability >= safetyRiskThreshold) {
+  if (outcome === "dangerous") {
     return "urgent_safety_escalation";
   }
   if (isRepeatFault) {
     return "repeat_fault_escalation";
   }
-  if (diagnosis.customerCanFixProbability >= customerCanFixThreshold) {
+  if (outcome === "fixable_now") {
     return "guided_repair_call";
   }
-  if (diagnosis.likelyPartConfidence < minimumPartConfidence) {
+  if (outcome === "need_more_info" || likelyPart === null) {
     return "human_review";
   }
   return decideVisitAction(warrantyStatus);
