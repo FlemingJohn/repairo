@@ -13,7 +13,7 @@ import { storeMarkedImage } from "../guided-image/marked-image-store.js";
 import { fetchMedia } from "../media/fetch-media.js";
 import { saveContactFields } from "../kipps/save-contact-fields.js";
 import { runTracedStep, type TraceContext } from "../traces/run-traced-step.js";
-import { applianceTypes } from "../types.js";
+import { applianceTypes, type IssueReport } from "../types.js";
 import { createVideoHelpUrl } from "../video-help/video-help-url.js";
 import { confirmTechnicianVisit } from "../workflows/confirm-technician-visit.js";
 import { planTechnicianVisit } from "../workflows/plan-technician-visit.js";
@@ -23,11 +23,11 @@ const noErrorCode = "none";
 const issueReportShape = z.object({
   customerPhone: z.string(),
   applianceType: z.enum(applianceTypes),
-  applianceModel: z.string(),
-  errorCode: z.string(),
-  errorCodeMeaning: z.string(),
+  applianceModel: z.string().optional(),
+  errorCode: z.string().optional(),
+  errorCodeMeaning: z.string().optional(),
   problemDescription: z.string(),
-  purchaseDate: z.string().date(),
+  purchaseDate: z.string().date().optional(),
   mediaUrls: z.union([z.string(), z.array(z.string())]).optional(),
 });
 
@@ -39,7 +39,16 @@ function normalizeMediaUrls(value: string | string[] | undefined): string[] {
 export async function issueReportRoute(server: FastifyInstance): Promise<void> {
   server.post("/issue-reports", async (request) => {
     const parsed = issueReportShape.parse(request.body);
-    const issueReport = { ...parsed, mediaUrls: normalizeMediaUrls(parsed.mediaUrls) };
+    const issueReport: IssueReport = {
+      customerPhone: parsed.customerPhone,
+      applianceType: parsed.applianceType,
+      applianceModel: parsed.applianceModel ?? "",
+      errorCode: parsed.errorCode ?? noErrorCode,
+      errorCodeMeaning: parsed.errorCodeMeaning ?? noErrorCode,
+      problemDescription: parsed.problemDescription,
+      purchaseDate: parsed.purchaseDate ?? null,
+      mediaUrls: normalizeMediaUrls(parsed.mediaUrls),
+    };
     const trace: TraceContext = {
       ticketId: createTicketId(),
       agentName: "repairo_service_agent",
@@ -58,9 +67,13 @@ export async function issueReportRoute(server: FastifyInstance): Promise<void> {
       reasonAboutIssue(issueReport, sparePartChoices, media),
     );
 
-    const warrantyStatus = await runTracedStep(trace, "check_warranty_status", { purchaseDate: issueReport.purchaseDate }, () =>
-      checkWarrantyStatus(new Date(issueReport.purchaseDate), new Date()),
-    );
+    const purchaseDate = issueReport.purchaseDate;
+    const warrantyStatus =
+      purchaseDate === null
+        ? null
+        : await runTracedStep(trace, "check_warranty_status", { purchaseDate }, () =>
+            checkWarrantyStatus(new Date(purchaseDate), new Date()),
+          );
 
     const hasErrorCode = issueReport.errorCode !== noErrorCode;
     const isRepeatFault =
@@ -72,6 +85,21 @@ export async function issueReportRoute(server: FastifyInstance): Promise<void> {
     const action = await runTracedStep(trace, "decide_repair_action", { outcome: reasoning.outcome, warrantyStatus, isRepeatFault }, () =>
       decideNextRepairAction(reasoning.outcome, warrantyStatus, isRepeatFault, reasoning.likelyPart),
     );
+
+    if (action === "need_purchase_date") {
+      return {
+        ticketId: null,
+        action,
+        outcome: reasoning.outcome,
+        warrantyStatus: null,
+        isRepeatFault,
+        steps: [],
+        technicianVisit: null,
+        videoHelpUrl: null,
+        markedImageUrl: null,
+        messageForCustomer: customerMessageForAction[action],
+      };
+    }
 
     const visitAction = action === "book_free_visit" || action === "book_paid_visit" ? action : null;
     const visitPlan =
@@ -103,8 +131,8 @@ export async function issueReportRoute(server: FastifyInstance): Promise<void> {
         model: issueReport.applianceModel,
         error_code: issueReport.errorCode,
         issue_summary: issueReport.problemDescription,
-        purchase_date: issueReport.purchaseDate,
-        warranty_status: warrantyStatus,
+        purchase_date: issueReport.purchaseDate ?? "",
+        warranty_status: warrantyStatus ?? "unknown",
         likely_part: reasoning.likelyPart ?? "none",
       }),
     );
