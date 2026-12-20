@@ -23,8 +23,9 @@ Every API Function uses:
 | errorCodeMeaning | string | Meaning from the Knowledge Base, or "none" |
 | problemDescription | string | The problem in the customer's own words |
 | purchaseDate | string | Purchase date from the invoice, format YYYY-MM-DD |
+| mediaUrls | array of string | Optional. URLs of the appliance photo or video the customer sent |
 
-Returns: `ticketId`, `action`, `warrantyStatus`, `isRepeatFault`, `technicianVisit` (with `quote` and `paymentLinkUrl` for paid visits), `messageForCustomer`.
+Returns: `ticketId`, `action`, `outcome`, `steps` (repair steps with an instruction per step, for a fixable fault), `videoHelpUrl` (live video help), `markedImageUrl` (the customer's photo with the fix marked, when a photo was sent), `warrantyStatus`, `isRepeatFault`, `technicianVisit` (with `quote` and `paymentLinkUrl` for paid visits), `messageForCustomer`.
 
 ### start_guided_repair_call
 | Setting | Value |
