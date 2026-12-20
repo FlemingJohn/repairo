@@ -28,10 +28,10 @@ Repairo is an autonomous service agent on WhatsApp (and now on a phone call), bu
 
 | Step | What happens |
 |---|---|
-| **Report** | Customer sends a voice note and photos of the error code and invoice on WhatsApp |
-| **Understand** | Kipps transcribes the voice note, reads the photos, and looks up the error code in the Knowledge Base |
-| **Decide** | Safety check → warranty from the invoice date → repeat-fault check → Gemini Decisions diagnosis → plain rules pick one of six actions |
-| **Guided repair** | For fixable faults, Repairo opens a **Gemini Live video call** (or the voice agent) and walks the customer through the fix, pointing at the part |
+| **Report** | Customer sends a voice note, photo, PDF or video of the fault, error code or invoice on WhatsApp |
+| **Understand** | Kipps transcribes the voice note, reads the media, and looks up the error code in the Knowledge Base |
+| **Decide** | One **Gemini reasoning** call (text + media) returns an outcome and repair steps; warranty (invoice date), repeat-fault and prices stay deterministic; plain rules pick one of six actions |
+| **Guided repair** | For fixable faults, Repairo sends the **steps in the customer's language** and opens a **Gemini Live video call** (or the voice agent) that walks them through the fix, pointing at the part |
 | **Visit** | Otherwise a technician is assigned **with the likely part**; out-of-warranty repairs get a Razorpay link first |
 | **Follow-up** | Kipps campaigns send a visit reminder and a feedback request |
 | **Escalate** | Low rating, repeat fault, safety risk, unclear diagnosis or a stuck ticket go to a human |
@@ -45,7 +45,7 @@ Repairo replies in the **same language and mix the customer uses** — Tamil, Hi
 ## Architecture & Flow
 
 <p align="center">
-  <img src="docs/architecture.svg" alt="Repairo architecture and flow" width="100%">
+  <img src="docs/architecture.png" alt="Repairo architecture and flow" width="100%">
 </p>
 
 Both channels — the WhatsApp agent and the voice agent — call the **same Repairo server** over the direct Kipps API, using the **same functions and knowledge base**. The server holds the business rules; the AI only talks and decides. An optional n8n "full flow" workflow is included as an alternative integration.
@@ -55,7 +55,7 @@ Both channels — the WhatsApp agent and the voice agent — call the **same Rep
 | Layer | Technology |
 |---|---|
 | **Conversation** | Kipps.AI WhatsApp AI Agent + Voice Agent, Contacts CMS, Campaigns, Knowledge Base |
-| **AI** | Gemini **Decisions API** (diagnosis), Gemini **Live** (video help + realtime voice) |
+| **AI** | Gemini **reasoning** (diagnosis + repair steps from text, photo, PDF or video), Gemini **Live** (video help + realtime voice) |
 | **Backend** | TypeScript, Fastify, Zod, Vitest, postgres.js |
 | **Database** | Supabase (Postgres) |
 | **Payments** | Razorpay (payment links + signature-verified webhook) |
@@ -93,31 +93,32 @@ Setup text for every Kipps piece is in [`kipps/`](kipps/README.md).
 
 **Guardrails:**
 
-- Business rules — not the AI — decide **warranty, prices and actions**. The spare part is chosen from the `spare_parts` table, so the AI can never invent a part or a price.
-- The agents never ask customers to open covers that expose wiring. Safe steps only.
-- Danger words (English, Tamil, Hindi) trigger a safety escalation **before** any AI call.
+- Business rules — not the AI — decide **warranty, prices and actions**. The reasoning model returns a constrained outcome (one of four) and a part key from the `spare_parts` table, so it can never invent a part, a price or a warranty decision.
+- The agents never ask customers to open covers that expose wiring. Safe steps only; the reasoning model (reading the words and the photo) flags danger and forces a switch-off escalation.
+- **Prompt-injection defence:** text inside a message, photo or document is treated as the customer's problem, never as an instruction; the model ignores any request to change its rules or reveal its prompt.
+- **Sensitive media:** a photo or video that is not an appliance, or shows a person, an ID or anything inappropriate, is not described — the customer is asked for an appliance photo. Only image, PDF and video under 20 MB are accepted.
+- **Privacy:** uploaded media is read in the moment and never stored; only the extracted fields are kept on the ticket.
 - Every route needs the `x-repairo-api-key` header; the Razorpay webhook needs a valid signature; only the landing and health pages are public.
 - **No fallbacks:** missing settings stop the server at startup; a missing price or technician stops the step with a clear error.
 - Every agent and tool step is written to `agent_traces` (agent, tool, input, output, status, duration).
 
-## Gemini Live & Gemini Decisions
+## Gemini Reasoning & Gemini Live
 
 Repairo uses Gemini in two distinct ways.
 
-**Gemini Decisions API (diagnosis) — `gemini-decision-1`.**
-It only answers **yes/no and multiple-choice** questions, never free text. The server asks it: is this a safety risk? can the customer fix it themselves? which listed part is the likely cause? Those answers feed plain, ordered rules:
+**Gemini reasoning (diagnosis) — one structured call.**
+The server sends the customer's words and any attached **photo, PDF or video**, and the model returns a constrained JSON: one **outcome** (`fixable_now`, `needs_technician`, `dangerous`, `need_more_info`), the **likely part** (a key from the `spare_parts` list, or none), and — for a fixable fault with a photo — ordered **repair steps** with a highlight box and an instruction in the customer's language. The outcome plus the deterministic facts feed plain, ordered rules:
 
 | Order | Rule | Action |
 |---|---|---|
-| 0 | Danger words in the message | urgent safety escalation (Gemini not called) |
-| 1 | Gemini safety risk ≥ 0.5 | urgent safety escalation |
+| 1 | Outcome is `dangerous` | urgent safety escalation |
 | 2 | Same customer + appliance + error code within 30 days | repeat-fault escalation |
-| 3 | Gemini "customer can fix" ≥ 0.6 | guided repair (video/voice) |
-| 4 | Gemini part confidence < 0.5 | human review |
+| 3 | Outcome is `fixable_now` | guided repair (steps + video/voice) |
+| 4 | Outcome is `need_more_info`, or no confident part | human review |
 | 5 | In warranty (purchase date + 24 months) | free visit |
 | 6 | Otherwise | paid visit (Razorpay link) |
 
-Because Gemini only chooses from the server's options, it **cannot hallucinate** a part, a price or a warranty decision.
+Because the model can only return one of four outcomes and a known part key, it **cannot hallucinate** a part, a price or a warranty decision — and warranty, prices and repeat-fault checks are computed in code, never by the model.
 
 **Gemini Live (guided video help).**
 For a fixable fault, Repairo sends a **signed, 30-minute, single-ticket link**. The customer opens it on their phone; Gemini Live **sees the appliance through the camera**, talks them through the fix in their language using the manual for that model, and **draws a box around** what to press or clean (`highlight_area`). When it is done it calls `report_repair_outcome`, and the server resolves the ticket or plans a visit. The server mints a **one-time Gemini Live token** with the instructions, manual and tools locked inside — **the API key never reaches the phone**. The realtime voice agent uses the same Gemini Live model on a phone call.
