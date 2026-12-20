@@ -2,7 +2,7 @@ import type { IssueOutcome, RepairAction, WarrantyStatus } from "../types.js";
 
 export function decideNextRepairAction(
   outcome: IssueOutcome,
-  warrantyStatus: WarrantyStatus,
+  warrantyStatus: WarrantyStatus | null,
   isRepeatFault: boolean,
   likelyPart: string | null,
 ): RepairAction {
@@ -17,6 +17,9 @@ export function decideNextRepairAction(
   }
   if (outcome === "need_more_info" || likelyPart === null) {
     return "human_review";
+  }
+  if (warrantyStatus === null) {
+    return "need_purchase_date";
   }
   return decideVisitAction(warrantyStatus);
 }
