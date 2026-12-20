@@ -1,33 +1,31 @@
 import { AirConditionerIllustration } from "../../illustrations/AirConditionerIllustration";
+import { ChatPhone } from "./ChatPhone";
 
-const liveWaveBars = 22;
+const waveBars = [6, 12, 18, 9, 15, 20, 11, 16, 7, 13, 18, 10, 14, 8, 12, 17];
 
 export function SpeakScene() {
   return (
-    <div className="scene scene-speak">
-      <div className="scene-chat">
-        <div className="scene-recording">
-          <span className="scene-microphone" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-              <rect x="9" y="3" width="6" height="11" rx="3" />
-              <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
-            </svg>
-          </span>
-          <span className="scene-live-wave" aria-hidden="true">
-            {Array.from({ length: liveWaveBars }, (_, index) => (
-              <span key={index} style={{ animationDelay: `${(index % 7) * 0.09}s` }} />
-            ))}
-          </span>
-          <span className="scene-recording-time">0:12</span>
-        </div>
-        <p className="scene-bubble scene-bubble-customer scene-appear scene-delay-1">
-          <span className="scene-transcript">AC cooling aagala, display la E4 nu varudhu</span>
-          <small>The AC isn't cooling, the display shows E4</small>
-        </p>
-        <div className="scene-bubble scene-bubble-photo scene-appear scene-delay-2">
-          <AirConditionerIllustration displayText="E4" showOpenCover={false} highlightLabel={null} />
-        </div>
+    <ChatPhone>
+      <div className="scene-bubble scene-bubble-customer scene-vn scene-appear">
+        <span className="scene-vn-play" aria-hidden="true">
+          <svg viewBox="0 0 12 12" width="10" height="10">
+            <path d="M3 2 L10 6 L3 10 Z" fill="currentColor" />
+          </svg>
+        </span>
+        <span className="scene-vn-wave" aria-hidden="true">
+          {waveBars.map((height, index) => (
+            <span key={index} style={{ height }} />
+          ))}
+        </span>
+        <span className="scene-vn-time">0:12</span>
       </div>
-    </div>
+      <p className="scene-bubble scene-bubble-customer scene-appear scene-delay-1">
+        <span className="scene-transcript">AC cooling aagala, display la E4 nu varudhu</span>
+        <small>The AC isn't cooling, the display shows E4</small>
+      </p>
+      <div className="scene-bubble scene-bubble-photo scene-appear scene-delay-2">
+        <AirConditionerIllustration displayText="E4" showOpenCover={false} highlightLabel={null} />
+      </div>
+    </ChatPhone>
   );
 }
