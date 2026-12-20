@@ -7,9 +7,8 @@ export function HeroSection() {
         Fix your appliance <em>just by speaking</em>
       </h1>
       <p className="hero-text">
-        Send a WhatsApp voice note and a photo, in the language you speak at home. Repairo finds the fault, fixes simple
-        problems with you on a call or live video, and sends a technician with the right part only when it is really
-        needed.
+        A WhatsApp voice note in your language. Repairo finds the fault, guides the easy fixes on video, and sends a
+        technician only when it's really needed.
       </p>
       <div className="hero-actions">
         <a className="button button-dark" href="#how-it-works">
