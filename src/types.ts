@@ -15,6 +15,7 @@ export type RepairAction =
   | "repeat_fault_escalation"
   | "human_review"
   | "guided_repair_call"
+  | "need_purchase_date"
   | "book_free_visit"
   | "book_paid_visit";
 
@@ -33,7 +34,7 @@ export type IssueReport = {
   errorCode: string;
   errorCodeMeaning: string;
   problemDescription: string;
-  purchaseDate: string;
+  purchaseDate: string | null;
   mediaUrls: string[];
 };
 
