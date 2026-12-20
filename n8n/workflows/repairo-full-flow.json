@@ -12,7 +12,7 @@
         0
       ],
       "parameters": {
-        "content": "## 1. Report and diagnose\n\nVoice note or photo on WhatsApp, Gemini Decisions diagnosis, warranty rule, then one decision with six branches.",
+        "content": "## 1. Report and diagnose\n\nVoice note, photo, PDF or video on WhatsApp; one Gemini reasoning call (outcome + repair steps); warranty by date; then one decision with six branches.",
         "height": 1100,
         "width": 1640,
         "color": 4
@@ -36,8 +36,8 @@
       "webhookId": "29a8a05d-84b0-0f11-f497-8039eb358cd1"
     },
     {
-      "id": "2715a1d7-ade9-11f0-8efe-7f40ddac8338",
-      "name": "Gemini diagnosis + warranty",
+      "id": "bfa1e575-305a-46f8-14f1-73b3fdb7d760",
+      "name": "Gemini reasoning + warranty",
       "type": "CUSTOM.repairoGemini",
       "typeVersion": 1,
       "position": [
@@ -285,8 +285,8 @@
       }
     },
     {
-      "id": "94fed1f7-4135-05de-6270-8781bee5daec",
-      "name": "Agent offers video help or a call",
+      "id": "1d33693c-3bef-faac-3fb7-9ce6a97d05a4",
+      "name": "Agent sends steps, offers Gemini Live or a call",
       "type": "n8n-nodes-base.noOp",
       "typeVersion": 1,
       "position": [
@@ -993,14 +993,14 @@
       "main": [
         [
           {
-            "node": "Gemini diagnosis + warranty",
+            "node": "Gemini reasoning + warranty",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Gemini diagnosis + warranty": {
+    "Gemini reasoning + warranty": {
       "main": [
         [
           {
@@ -1036,7 +1036,7 @@
         ],
         [
           {
-            "node": "Agent offers video help or a call",
+            "node": "Agent sends steps, offers Gemini Live or a call",
             "type": "main",
             "index": 0
           }
