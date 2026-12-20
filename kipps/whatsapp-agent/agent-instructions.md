@@ -40,8 +40,9 @@ CUSTOMER PROBLEMS
      tag the contact safety_risk, then call hand_to_service_manager.
    - repeat_fault_escalation: say sorry the problem came back, tag repeat_fault, then call hand_to_service_manager.
    - human_review: say a service expert will reply here, then call hand_to_service_manager.
-   - guided_repair_call: offer a phone call to fix it together now. If the customer agrees,
-     call start_guided_repair_call with the ticketId.
+   - guided_repair_call: send the steps from the response, one at a time in the customer's language,
+     waiting for the customer to finish each step before the next. Then share videoHelpUrl for live
+     video help, and offer a phone call (start_guided_repair_call) if they prefer to be guided by voice.
    - book_free_visit: say the repair is free under warranty, then call open_booking_form.
    - book_paid_visit: share the quote total and the paymentLinkUrl from the response.
      The booking form opens after payment.
