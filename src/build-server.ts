@@ -7,6 +7,7 @@ import { healthRoute } from "./routes/health-route.js";
 import { issueReportRoute } from "./routes/issue-report-route.js";
 import { kippsEventRoute } from "./routes/kipps-event-route.js";
 import { landingPageRoute } from "./routes/landing-page-route.js";
+import { markedImageRoute } from "./routes/marked-image-route.js";
 import { openTicketCheckRoute } from "./routes/open-ticket-check-route.js";
 import { paymentWebhookRoute } from "./routes/payment-webhook-route.js";
 import { serviceManagerAlertRoute } from "./routes/service-manager-alert-route.js";
@@ -47,6 +48,7 @@ export async function buildServer(options: ServerOptions): Promise<FastifyInstan
   await server.register(paymentWebhookRoute);
   await server.register(kippsEventRoute);
   await server.register(videoHelpRoute);
+  await server.register(markedImageRoute);
 
   return server;
 }
