@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FastifyInstance } from "fastify";
-import { diagnoseApplianceIssue } from "../../src/ai/diagnose-appliance-issue.js";
+import { reasonAboutIssue } from "../../src/ai/reason-about-issue.js";
 import { createServiceTicket, hasSameFaultWithin30Days } from "../../src/database/service-tickets-repository.js";
 import { findSparePart, listSparePartChoices } from "../../src/database/spare-parts-repository.js";
 import { findTechnicianForAppliance } from "../../src/database/technicians-repository.js";
@@ -9,7 +9,7 @@ import { createPaymentLink } from "../../src/payments/create-payment-link.js";
 import { startTestServer, testApiKeyHeader } from "../helpers/start-test-server.js";
 
 vi.mock("../../src/database/agent-traces-repository.js", () => ({ recordAgentTrace: vi.fn() }));
-vi.mock("../../src/ai/diagnose-appliance-issue.js", () => ({ diagnoseApplianceIssue: vi.fn() }));
+vi.mock("../../src/ai/reason-about-issue.js", () => ({ reasonAboutIssue: vi.fn() }));
 vi.mock("../../src/database/service-tickets-repository.js", () => ({
   createServiceTicket: vi.fn(),
   hasSameFaultWithin30Days: vi.fn(),
@@ -35,10 +35,10 @@ const acNotCooling = {
 };
 
 const sensorFault = {
-  safetyRiskProbability: 0.01,
-  customerCanFixProbability: 0.1,
+  outcome: "needs_technician" as const,
   likelyPart: "temperature_sensor",
-  likelyPartConfidence: 0.9,
+  steps: [],
+  reason: "E4 points to the temperature sensor",
 };
 
 let server: FastifyInstance;
@@ -62,16 +62,17 @@ function reportIssue(body: object) {
 }
 
 describe("POST /issue-reports", () => {
-  it("escalates danger words without calling Gemini", async () => {
+  it("escalates urgently when the reasoning model sees danger", async () => {
+    vi.mocked(reasonAboutIssue).mockResolvedValue({ outcome: "dangerous", likelyPart: null, steps: [], reason: "smoke seen" });
+
     const response = await reportIssue({ ...acNotCooling, problemDescription: "Indoor unit la irundhu pugai varudhu" });
 
     expect(response.json().action).toBe("urgent_safety_escalation");
-    expect(diagnoseApplianceIssue).not.toHaveBeenCalled();
     expect(createServiceTicket).toHaveBeenCalledWith(expect.objectContaining({ repairAction: "urgent_safety_escalation" }));
   });
 
   it("offers a guided repair call when the customer can fix it", async () => {
-    vi.mocked(diagnoseApplianceIssue).mockResolvedValue({ ...sensorFault, customerCanFixProbability: 0.95, likelyPart: "no_part" });
+    vi.mocked(reasonAboutIssue).mockResolvedValue({ outcome: "fixable_now", likelyPart: null, steps: [], reason: "dirty filter" });
 
     const response = await reportIssue({ ...acNotCooling, purchaseDate: "2026-01-10" });
 
@@ -81,7 +82,7 @@ describe("POST /issue-reports", () => {
   });
 
   it("saves nothing when no technician can take a paid visit", async () => {
-    vi.mocked(diagnoseApplianceIssue).mockResolvedValue(sensorFault);
+    vi.mocked(reasonAboutIssue).mockResolvedValue(sensorFault);
     vi.mocked(findTechnicianForAppliance).mockRejectedValue(new Error("No active technician can repair air_conditioner"));
 
     const response = await reportIssue(acNotCooling);
@@ -93,7 +94,7 @@ describe("POST /issue-reports", () => {
   });
 
   it("creates a payment link for an out-of-warranty visit", async () => {
-    vi.mocked(diagnoseApplianceIssue).mockResolvedValue(sensorFault);
+    vi.mocked(reasonAboutIssue).mockResolvedValue(sensorFault);
     vi.mocked(findTechnicianForAppliance).mockResolvedValue({ id: 1, name: "Karthik", phone: "+910000000099" });
     vi.mocked(findSparePart).mockResolvedValue({
       partKey: "temperature_sensor",
