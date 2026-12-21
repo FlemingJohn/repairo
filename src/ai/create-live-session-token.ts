@@ -11,7 +11,8 @@ const gemini = new GoogleGenAI({ apiKey: environmentVariables.geminiApiKey, http
 
 const highlightTool: FunctionDeclaration = {
   name: "highlight_area",
-  description: "Draw a box around an object in the customer's latest camera picture.",
+  description:
+    "Mark a spot in the customer's latest camera picture. Use box_2d for a whole area such as a filter or a panel. Use point_2d for one small target such as a button or a screw, and an arrow will point to it. Give one of box_2d or point_2d, not both.",
   parameters: {
     type: Type.OBJECT,
     properties: {
@@ -19,16 +20,21 @@ const highlightTool: FunctionDeclaration = {
       box_2d: {
         type: Type.ARRAY,
         items: { type: Type.NUMBER },
-        description: "[ymin, xmin, ymax, xmax] on a 0 to 1000 scale of the latest picture",
+        description: "[ymin, xmin, ymax, xmax] on a 0 to 1000 scale of the latest picture, for a whole area",
+      },
+      point_2d: {
+        type: Type.ARRAY,
+        items: { type: Type.NUMBER },
+        description: "[y, x] on a 0 to 1000 scale of the latest picture, for one small target an arrow should point to",
       },
     },
-    required: ["label", "box_2d"],
+    required: ["label"],
   },
 };
 
 const clearHighlightTool: FunctionDeclaration = {
   name: "clear_highlight",
-  description: "Remove the box when the customer has finished the current step.",
+  description: "Remove the box or arrow when the customer has finished the current step.",
 };
 
 export const repairSessionTools: FunctionDeclaration[] = [
