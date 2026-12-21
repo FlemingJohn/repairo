@@ -10,7 +10,7 @@ import { startTestServer } from "../helpers/start-test-server.js";
 vi.mock("../../src/database/agent-traces-repository.js", () => ({ recordAgentTrace: vi.fn() }));
 vi.mock("../../src/database/service-tickets-repository.js", () => ({ findServiceTicket: vi.fn() }));
 vi.mock("../../src/database/manual-sections-repository.js", () => ({ findManualSections: vi.fn() }));
-vi.mock("../../src/ai/create-live-session-token.js", () => ({ createLiveSessionToken: vi.fn(), liveSessionModel: "gemini-4-live" }));
+vi.mock("../../src/ai/create-live-session-token.js", () => ({ createLiveSessionToken: vi.fn(), liveSessionModel: "gemini-4-live", repairSessionTools: [] }));
 vi.mock("../../src/workflows/finish-guided-help.js", () => ({ finishGuidedHelp: vi.fn() }));
 
 const ticket = {
