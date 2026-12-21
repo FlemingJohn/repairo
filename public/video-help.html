@@ -27,6 +27,16 @@
   .captions { margin: 12px 20px; min-height: 3.2em; font-size: 1.05rem; line-height: 1.5; }
   .controls { display: flex; gap: 10px; padding: 0 20px 24px; flex-wrap: wrap; }
   .controls button { flex: 1 1 30%; }
+  .intake { margin: 8px 20px 0; padding: 14px 16px; background: #152420; border: 1px solid #22352e; border-radius: 14px; }
+  .intake h2 { margin: 0 0 8px; font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; color: #8aa89a; }
+  .intake-row { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-bottom: 1px solid #1c2a25; }
+  .intake-row:last-child { border-bottom: 0; }
+  .intake-label { width: 120px; color: #9fb6ac; font-size: .86rem; }
+  .intake-value { flex: 1; font-size: .95rem; font-weight: 600; }
+  .intake-value.wait { color: #6f8578; font-weight: 500; font-style: italic; }
+  .intake-tick { width: 22px; height: 22px; border-radius: 50%; background: #1c2a25; display: flex; align-items: center; justify-content: center; flex-shrink: 0; color: #fff; }
+  .intake-tick.done { background: #1f9d57; }
+  .intake-submit { width: 100%; margin-top: 12px; }
 </style>
 </head>
 <body>
@@ -49,6 +59,11 @@
     </div>
     <div class="step-label hidden" id="step-label"></div>
     <div class="captions" id="captions" aria-live="polite"></div>
+    <div class="intake hidden" id="intake-panel">
+      <h2>Captured so far</h2>
+      <div id="intake-rows"></div>
+      <button class="primary intake-submit hidden" id="intake-submit">Confirm &amp; diagnose</button>
+    </div>
     <div class="controls">
       <button class="secondary" id="mute-button">Mute</button>
       <button class="secondary" id="human-button">Talk to a person</button>
