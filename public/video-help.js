@@ -20,8 +20,6 @@ const speakerSampleRate = 24000;
 const microphoneChunkSamples = 1600;
 const cameraFrameIntervalMs = 1000;
 const cameraFrameWidth = 640;
-const movementThreshold = 18;
-const steadyFramesBeforeRepointing = 2;
 const maximumHelpMinutes = 10;
 const maximumReconnects = 20;
 const closeDelayAfterOutcomeMs = 6000;
@@ -110,18 +108,12 @@ const help = {
   frameTimer: null,
   helpTimer: null,
   highlight: null,
-  isHighlightHiddenByMovement: false,
-  steadyFrameCount: 0,
-  previousFrameBrightness: null,
   isMuted: false,
   isFinished: false,
   currentCaption: "",
 };
 
 const frameCanvas = document.createElement("canvas");
-const movementCanvas = document.createElement("canvas");
-movementCanvas.width = 16;
-movementCanvas.height = 12;
 
 function setStatus(text) {
   page.statusText.textContent = text;
@@ -227,63 +219,11 @@ function sendMicrophoneSamples(samples) {
   help.liveSession.sendRealtimeInput({ audio: { data: pcmBase64FromSamples(chunk), mimeType: `audio/pcm;rate=${microphoneSampleRate}` } });
 }
 
-function averageFrameBrightness() {
-  const context = movementCanvas.getContext("2d", { willReadFrequently: true });
-  context.drawImage(page.cameraView, 0, 0, movementCanvas.width, movementCanvas.height);
-  const pixels = context.getImageData(0, 0, movementCanvas.width, movementCanvas.height).data;
-  const brightness = [];
-  for (let index = 0; index < pixels.length; index += 4) {
-    brightness.push((pixels[index] + pixels[index + 1] + pixels[index + 2]) / 3);
-  }
-  return brightness;
-}
-
-function measureMovement(currentBrightness) {
-  if (help.previousFrameBrightness === null) {
-    return 0;
-  }
-  let totalDifference = 0;
-  for (let index = 0; index < currentBrightness.length; index += 1) {
-    totalDifference += Math.abs(currentBrightness[index] - help.previousFrameBrightness[index]);
-  }
-  return totalDifference / currentBrightness.length;
-}
-
-function askToPointAgain() {
-  help.liveSession.sendClientContent({
-    turns: [{ role: "user", parts: [{ text: "(The phone moved and the box was hidden. The phone is steady now. Point again if the step is not finished.)" }] }],
-    turnComplete: true,
-  });
-}
-
-function reactToMovement(movement) {
-  if (help.highlight === null) {
-    return;
-  }
-  if (movement > movementThreshold) {
-    help.isHighlightHiddenByMovement = true;
-    help.steadyFrameCount = 0;
-    drawHighlight();
-    return;
-  }
-  if (!help.isHighlightHiddenByMovement) {
-    return;
-  }
-  help.steadyFrameCount += 1;
-  if (help.steadyFrameCount === steadyFramesBeforeRepointing) {
-    askToPointAgain();
-  }
-}
-
 function sendCameraFrame() {
   const video = page.cameraView;
   if (help.liveSession === null || help.isReconnecting || video.videoWidth === 0) {
     return;
   }
-
-  const currentBrightness = averageFrameBrightness();
-  reactToMovement(measureMovement(currentBrightness));
-  help.previousFrameBrightness = currentBrightness;
 
   frameCanvas.width = cameraFrameWidth;
   frameCanvas.height = Math.round((video.videoHeight / video.videoWidth) * cameraFrameWidth);
@@ -300,6 +240,57 @@ function displayedVideoArea() {
   return { left: (video.clientWidth - width) / 2, top: (video.clientHeight - height) / 2, width, height };
 }
 
+function drawLabelChip(context, label, left, top) {
+  context.font = "500 14px system-ui, sans-serif";
+  const chipWidth = context.measureText(label).width + 16;
+  context.fillStyle = "#ffb020";
+  context.fillRect(left, top, chipWidth, 26);
+  context.fillStyle = "#1d1d1b";
+  context.fillText(label, left + 8, top + 18);
+}
+
+function drawBoxHighlight(context, area, box, label) {
+  const [yMin, xMin, yMax, xMax] = box;
+  const left = area.left + (xMin / 1000) * area.width;
+  const top = area.top + (yMin / 1000) * area.height;
+  const width = ((xMax - xMin) / 1000) * area.width;
+  const height = ((yMax - yMin) / 1000) * area.height;
+  context.lineWidth = 2;
+  context.strokeStyle = "#ffb020";
+  context.strokeRect(left, top, width, height);
+  drawLabelChip(context, label, left, Math.max(0, top - 28));
+}
+
+function drawArrowHighlight(context, area, point, label) {
+  const [y, x] = point;
+  const targetX = area.left + (x / 1000) * area.width;
+  const targetY = area.top + (y / 1000) * area.height;
+  const ringRadius = 14;
+  const arrowLength = 66;
+  const angle = Math.PI / 4;
+  const tipX = targetX - Math.cos(angle) * (ringRadius + 3);
+  const tipY = targetY - Math.sin(angle) * (ringRadius + 3);
+  const startX = targetX - Math.cos(angle) * (ringRadius + arrowLength);
+  const startY = targetY - Math.sin(angle) * (ringRadius + arrowLength);
+  const headSize = 10;
+  const back = angle + Math.PI;
+
+  context.lineWidth = 2;
+  context.strokeStyle = "#ffb020";
+  context.beginPath();
+  context.arc(targetX, targetY, ringRadius, 0, Math.PI * 2);
+  context.stroke();
+  context.beginPath();
+  context.moveTo(startX, startY);
+  context.lineTo(tipX, tipY);
+  context.moveTo(tipX, tipY);
+  context.lineTo(tipX + Math.cos(back + 0.4) * headSize, tipY + Math.sin(back + 0.4) * headSize);
+  context.moveTo(tipX, tipY);
+  context.lineTo(tipX + Math.cos(back - 0.4) * headSize, tipY + Math.sin(back - 0.4) * headSize);
+  context.stroke();
+  drawLabelChip(context, label, Math.max(0, startX - 8), Math.max(0, startY - 30));
+}
+
 function drawHighlight() {
   const layer = page.highlightLayer;
   const pixelRatio = window.devicePixelRatio;
@@ -309,33 +300,20 @@ function drawHighlight() {
   context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
   context.clearRect(0, 0, layer.clientWidth, layer.clientHeight);
 
-  if (help.highlight === null || help.isHighlightHiddenByMovement || page.cameraView.videoWidth === 0) {
+  if (help.highlight === null || page.cameraView.videoWidth === 0) {
     return;
   }
 
-  const [yMin, xMin, yMax, xMax] = help.highlight.box;
   const area = displayedVideoArea();
-  const left = area.left + (xMin / 1000) * area.width;
-  const top = area.top + (yMin / 1000) * area.height;
-  const width = ((xMax - xMin) / 1000) * area.width;
-  const height = ((yMax - yMin) / 1000) * area.height;
-
-  context.lineWidth = 4;
-  context.strokeStyle = "#ffb020";
-  context.strokeRect(left, top, width, height);
-  context.font = "600 15px system-ui, sans-serif";
-  const labelWidth = context.measureText(help.highlight.label).width + 16;
-  const labelTop = Math.max(0, top - 28);
-  context.fillStyle = "#ffb020";
-  context.fillRect(left, labelTop, labelWidth, 26);
-  context.fillStyle = "#1d1d1b";
-  context.fillText(help.highlight.label, left + 8, labelTop + 18);
+  if (help.highlight.point) {
+    drawArrowHighlight(context, area, help.highlight.point, help.highlight.label);
+    return;
+  }
+  drawBoxHighlight(context, area, help.highlight.box, help.highlight.label);
 }
 
-function showHighlight(label, box) {
-  help.highlight = { label, box };
-  help.isHighlightHiddenByMovement = false;
-  help.steadyFrameCount = 0;
+function showHighlight(label, box, point) {
+  help.highlight = { label, box, point };
   page.stepLabel.textContent = label;
   page.stepLabel.classList.remove("hidden");
   drawHighlight();
@@ -343,7 +321,6 @@ function showHighlight(label, box) {
 
 function clearHighlight() {
   help.highlight = null;
-  help.isHighlightHiddenByMovement = false;
   page.stepLabel.classList.add("hidden");
   drawHighlight();
 }
@@ -360,7 +337,7 @@ async function handleToolCall(toolCall) {
 
   for (const call of toolCall.functionCalls) {
     if (call.name === "highlight_area") {
-      showHighlight(call.args.label, call.args.box_2d);
+      showHighlight(call.args.label, call.args.box_2d, call.args.point_2d);
     }
     if (call.name === "clear_highlight") {
       clearHighlight();
