@@ -9,27 +9,31 @@ const oneMinuteInMilliseconds = 60 * 1000;
 
 const gemini = new GoogleGenAI({ apiKey: environmentVariables.geminiApiKey, httpOptions: { apiVersion: "v1alpha" } });
 
-const liveSessionTools: FunctionDeclaration[] = [
-  {
-    name: "highlight_area",
-    description: "Draw a box around an object in the customer's latest camera picture.",
-    parameters: {
-      type: Type.OBJECT,
-      properties: {
-        label: { type: Type.STRING, description: "Short name of the object, for example MODE button or Air filter" },
-        box_2d: {
-          type: Type.ARRAY,
-          items: { type: Type.NUMBER },
-          description: "[ymin, xmin, ymax, xmax] on a 0 to 1000 scale of the latest picture",
-        },
+const highlightTool: FunctionDeclaration = {
+  name: "highlight_area",
+  description: "Draw a box around an object in the customer's latest camera picture.",
+  parameters: {
+    type: Type.OBJECT,
+    properties: {
+      label: { type: Type.STRING, description: "Short name of the object, for example MODE button or Air filter" },
+      box_2d: {
+        type: Type.ARRAY,
+        items: { type: Type.NUMBER },
+        description: "[ymin, xmin, ymax, xmax] on a 0 to 1000 scale of the latest picture",
       },
-      required: ["label", "box_2d"],
     },
+    required: ["label", "box_2d"],
   },
-  {
-    name: "clear_highlight",
-    description: "Remove the box when the customer has finished the current step.",
-  },
+};
+
+const clearHighlightTool: FunctionDeclaration = {
+  name: "clear_highlight",
+  description: "Remove the box when the customer has finished the current step.",
+};
+
+export const repairSessionTools: FunctionDeclaration[] = [
+  highlightTool,
+  clearHighlightTool,
   {
     name: "report_repair_outcome",
     description: "Report whether the appliance works again. Call once, at the end of the help session.",
@@ -44,7 +48,42 @@ const liveSessionTools: FunctionDeclaration[] = [
   },
 ];
 
-export async function createLiveSessionToken(instructions: string): Promise<string> {
+export const intakeSessionTools: FunctionDeclaration[] = [
+  highlightTool,
+  clearHighlightTool,
+  {
+    name: "set_field",
+    description: "Show a gathered detail on the customer's screen. Call once as soon as you are confident of each field.",
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        field: {
+          type: Type.STRING,
+          description: "One of: applianceType, problemDescription, errorCode, applianceModel, purchaseDate",
+        },
+        value: { type: Type.STRING, description: "The value for that field" },
+      },
+      required: ["field", "value"],
+    },
+  },
+  {
+    name: "submit_issue_details",
+    description: "Submit all the gathered details for diagnosis. Call once, after the customer confirms.",
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        applianceType: { type: Type.STRING, description: "air_conditioner, refrigerator, washing_machine, television or inverter" },
+        problemDescription: { type: Type.STRING, description: "What is going wrong, in the customer's words" },
+        errorCode: { type: Type.STRING, description: "Code on the display, or 'none'" },
+        applianceModel: { type: Type.STRING, description: "Model from the sticker, if read" },
+        purchaseDate: { type: Type.STRING, description: "Purchase date YYYY-MM-DD, if read from the invoice" },
+      },
+      required: ["applianceType", "problemDescription"],
+    },
+  },
+];
+
+export async function createLiveSessionToken(instructions: string, tools: FunctionDeclaration[]): Promise<string> {
   const now = Date.now();
 
   const token = await gemini.authTokens.create({
@@ -57,7 +96,7 @@ export async function createLiveSessionToken(instructions: string): Promise<stri
         config: {
           responseModalities: [Modality.AUDIO],
           systemInstruction: instructions,
-          tools: [{ functionDeclarations: liveSessionTools }],
+          tools: [{ functionDeclarations: tools }],
           inputAudioTranscription: {},
           outputAudioTranscription: {},
           mediaResolution: MediaResolution.MEDIA_RESOLUTION_LOW,
