@@ -1,5 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
+import { normalizeIndianPhone } from "../domain/normalize-indian-phone.js";
 import { applianceTypes, type IssueReport } from "../types.js";
 import { handleIssueReport } from "../workflows/handle-issue-report.js";
 
@@ -24,7 +25,7 @@ function normalizeMediaUrls(value: string | string[] | undefined): string[] {
 export function parseIssueReport(body: unknown): IssueReport {
   const parsed = issueReportShape.parse(body);
   return {
-    customerPhone: parsed.customerPhone,
+    customerPhone: normalizeIndianPhone(parsed.customerPhone),
     applianceType: parsed.applianceType,
     applianceModel: parsed.applianceModel ?? "",
     errorCode: parsed.errorCode ?? noErrorCode,
