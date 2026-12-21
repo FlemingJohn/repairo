@@ -20,15 +20,16 @@ const reasoningSchema = {
           instruction: { type: Type.STRING },
           label: { type: Type.STRING },
           box_2d: { type: Type.ARRAY, items: { type: Type.NUMBER } },
+          point_2d: { type: Type.ARRAY, items: { type: Type.NUMBER } },
         },
-        required: ["instruction", "label", "box_2d"],
+        required: ["instruction", "label"],
       },
     },
   },
   required: ["outcome", "likelyPart", "reason", "steps"],
 };
 
-type RawStep = { instruction: string; label: string; box_2d: number[] };
+type RawStep = { instruction: string; label: string; box_2d?: number[]; point_2d?: number[] };
 type RawReasoning = { outcome: string; likelyPart: string; reason: string; steps: RawStep[] };
 
 function buildPrompt(issueReport: IssueReport, sparePartChoices: Record<string, string>): string {
@@ -58,7 +59,9 @@ function buildPrompt(issueReport: IssueReport, sparePartChoices: Record<string, 
     partList,
     "",
     "steps: only when outcome is fixable_now AND a photo or video is attached, return 1 to 4 ordered steps.",
-    "Each step has a short instruction, a 2-3 word label, and box_2d as [ymin, xmin, ymax, xmax] normalized 0-1000 on the attached image, marking the exact spot for that step.",
+    "Each step has a short instruction and a 2-3 word label. Mark the exact spot with ONE of these, normalized 0-1000 on the attached image:",
+    "- box_2d as [ymin, xmin, ymax, xmax] for a whole area such as a filter or a panel.",
+    "- point_2d as [y, x] for one small target such as a button or a screw, which will be shown with an arrow.",
     "Only mark parts that are actually visible in the attached media. If no photo or video is attached, return an empty steps list.",
     "Write instruction and label in the same language and mix the customer used (for an Indian language use its native script with English words kept in English, as people actually type).",
   ].join("\n");
@@ -82,11 +85,15 @@ function normalizePart(value: string, sparePartChoices: Record<string, string>):
 function normalizeSteps(rawSteps: RawStep[]): RepairStep[] {
   const steps: RepairStep[] = [];
   for (const step of rawSteps) {
-    if (step.box_2d.length !== 4) {
+    if (step.point_2d !== undefined && step.point_2d.length === 2) {
+      const [y, x] = step.point_2d as [number, number];
+      steps.push({ instruction: step.instruction, label: step.label, box: null, point: [y, x] });
       continue;
     }
-    const [ymin, xmin, ymax, xmax] = step.box_2d as [number, number, number, number];
-    steps.push({ instruction: step.instruction, label: step.label, box: [ymin, xmin, ymax, xmax] });
+    if (step.box_2d !== undefined && step.box_2d.length === 4) {
+      const [ymin, xmin, ymax, xmax] = step.box_2d as [number, number, number, number];
+      steps.push({ instruction: step.instruction, label: step.label, box: [ymin, xmin, ymax, xmax], point: null });
+    }
   }
   return steps;
 }
