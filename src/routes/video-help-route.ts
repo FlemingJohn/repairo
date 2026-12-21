@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { z } from "zod";
-import { createLiveSessionToken, liveSessionModel } from "../ai/create-live-session-token.js";
+import { createLiveSessionToken, liveSessionModel, repairSessionTools } from "../ai/create-live-session-token.js";
 import { environmentVariables } from "../config/environment-variables.js";
 import { findManualSections } from "../database/manual-sections-repository.js";
 import { findServiceTicket } from "../database/service-tickets-repository.js";
@@ -65,7 +65,7 @@ export async function videoHelpRoute(server: FastifyInstance): Promise<void> {
       findManualSections(ticket.applianceType, findModelSeries(ticket.model)),
     );
     const liveSessionToken = await runTracedStep(trace, "create_live_session_token", { model: liveSessionModel }, () =>
-      createLiveSessionToken(buildLiveSessionInstructions(ticket, manualSections)),
+      createLiveSessionToken(buildLiveSessionInstructions(ticket, manualSections), repairSessionTools),
     );
 
     return {
