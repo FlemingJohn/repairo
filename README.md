@@ -50,6 +50,12 @@ Repairo replies in the **same language and mix the customer uses** — Tamil, Hi
 
 Both channels — the WhatsApp agent and the voice agent — call the **same Repairo server** over the direct Kipps API, using the **same functions and knowledge base**. The server holds the business rules; the AI only talks and decides. An optional n8n "full flow" workflow is included as an alternative integration.
 
+The business logic — one diagnosis call, then plain first-match rules, and a human only when a rule says so:
+
+<p align="center">
+  <img src="docs/workflow.png" alt="Repairo decision workflow, step by step" width="100%">
+</p>
+
 ## Tech Stack
 
 | Layer | Technology |
