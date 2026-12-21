@@ -1,8 +1,19 @@
 import { GoogleGenAI } from "https://esm.sh/@google/genai@3.9.0";
 
 const linkToken = decodeURIComponent(location.pathname.split("/").pop());
-const sessionUrl = `/video-help/${encodeURIComponent(linkToken)}/session`;
+const isIntake = location.pathname.startsWith("/video-intake/");
+const sessionUrl = isIntake ? `/video-intake/${encodeURIComponent(linkToken)}/session` : `/video-help/${encodeURIComponent(linkToken)}/session`;
 const outcomeUrl = `/video-help/${encodeURIComponent(linkToken)}/outcome`;
+const submitUrl = `/video-intake/${encodeURIComponent(linkToken)}/submit`;
+
+const intakeFields = [
+  { key: "applianceType", label: "Appliance" },
+  { key: "problemDescription", label: "Problem" },
+  { key: "errorCode", label: "Code on screen" },
+  { key: "applianceModel", label: "Model" },
+  { key: "purchaseDate", label: "Purchase date" },
+];
+const intakeValues = {};
 
 const microphoneSampleRate = 16000;
 const speakerSampleRate = 24000;
@@ -29,7 +40,60 @@ const page = {
   endButton: document.getElementById("end-button"),
   resultPanel: document.getElementById("result-panel"),
   resultText: document.getElementById("result-text"),
+  intakePanel: document.getElementById("intake-panel"),
+  intakeRows: document.getElementById("intake-rows"),
+  intakeSubmit: document.getElementById("intake-submit"),
 };
+
+function renderIntakeRows() {
+  page.intakeRows.innerHTML = "";
+  for (const field of intakeFields) {
+    const value = intakeValues[field.key];
+    const row = document.createElement("div");
+    row.className = "intake-row";
+    const hasValue = value !== undefined && value !== "";
+    row.innerHTML =
+      `<span class="intake-label">${field.label}</span>` +
+      `<span class="intake-value${hasValue ? "" : " wait"}">${hasValue ? value : "…"}</span>` +
+      `<span class="intake-tick${hasValue ? " done" : ""}">${hasValue ? "✓" : ""}</span>`;
+    page.intakeRows.appendChild(row);
+  }
+  const ready = Boolean(intakeValues.applianceType) && Boolean(intakeValues.problemDescription);
+  page.intakeSubmit.classList.toggle("hidden", !ready);
+}
+
+function setIntakeField(field, value) {
+  intakeValues[field] = value;
+  renderIntakeRows();
+}
+
+async function submitIntake() {
+  if (help.isFinished) {
+    return;
+  }
+  const body = {
+    applianceType: intakeValues.applianceType,
+    problemDescription: intakeValues.problemDescription,
+    errorCode: intakeValues.errorCode,
+    applianceModel: intakeValues.applianceModel,
+    purchaseDate: intakeValues.purchaseDate,
+  };
+  setStatus("Diagnosing");
+  try {
+    const response = await fetch(submitUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    if (!response.ok) {
+      throw new Error(`status ${response.status}`);
+    }
+    const result = await response.json();
+    showResult(result.messageForCustomer ?? "Thank you. The details are now in your Repairo WhatsApp chat.");
+  } catch {
+    showResult("We could not diagnose it here. Our team will continue on your Repairo WhatsApp chat.");
+  }
+}
 
 const help = {
   liveSession: null,
@@ -292,6 +356,7 @@ function showCaption(text) {
 async function handleToolCall(toolCall) {
   const functionResponses = [];
   let outcome = null;
+  let submitIntakeRequested = false;
 
   for (const call of toolCall.functionCalls) {
     if (call.name === "highlight_area") {
@@ -303,6 +368,17 @@ async function handleToolCall(toolCall) {
     if (call.name === "report_repair_outcome") {
       outcome = { isFixed: call.args.is_fixed, whatWasSeen: call.args.what_was_seen };
     }
+    if (call.name === "set_field") {
+      setIntakeField(call.args.field, call.args.value);
+    }
+    if (call.name === "submit_issue_details") {
+      for (const field of intakeFields) {
+        if (call.args[field.key] !== undefined) {
+          setIntakeField(field.key, call.args[field.key]);
+        }
+      }
+      submitIntakeRequested = true;
+    }
     functionResponses.push({ id: call.id, name: call.name, response: { result: "done" } });
   }
 
@@ -310,6 +386,9 @@ async function handleToolCall(toolCall) {
 
   if (outcome !== null) {
     await finishHelp(outcome.isFixed, outcome.whatWasSeen, closeDelayAfterOutcomeMs);
+  }
+  if (submitIntakeRequested) {
+    await submitIntake();
   }
 }
 
@@ -476,6 +555,10 @@ async function startHelp() {
 
   page.cameraView.srcObject = help.mediaStream;
   showPanel(page.callPanel);
+  if (isIntake) {
+    page.intakePanel.classList.remove("hidden");
+    renderIntakeRows();
+  }
   help.speakerContext = new AudioContext({ sampleRate: speakerSampleRate });
   await startMicrophone();
 
@@ -486,8 +569,11 @@ async function startHelp() {
     return;
   }
 
+  const greeting = isIntake
+    ? "(The customer has joined the video call. Greet them, ask them to point the camera at the appliance, and begin gathering the details.)"
+    : "(The customer has joined the video help. Greet them and begin.)";
   help.liveSession.sendClientContent({
-    turns: [{ role: "user", parts: [{ text: "(The customer has joined the video help. Greet them and begin.)" }] }],
+    turns: [{ role: "user", parts: [{ text: greeting }] }],
     turnComplete: true,
   });
   help.frameTimer = setInterval(sendCameraFrame, cameraFrameIntervalMs);
@@ -495,6 +581,7 @@ async function startHelp() {
 }
 
 page.startButton.addEventListener("click", startHelp);
+page.intakeSubmit.addEventListener("click", submitIntake);
 
 page.muteButton.addEventListener("click", () => {
   help.isMuted = !help.isMuted;
