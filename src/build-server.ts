@@ -13,6 +13,8 @@ import { paymentWebhookRoute } from "./routes/payment-webhook-route.js";
 import { serviceManagerAlertRoute } from "./routes/service-manager-alert-route.js";
 import { technicianReportRoute } from "./routes/technician-report-route.js";
 import { videoHelpRoute } from "./routes/video-help-route.js";
+import { videoIntakeLinkRoute } from "./routes/video-intake-link-route.js";
+import { videoIntakeRoute } from "./routes/video-intake-route.js";
 import { visitBookingRoute } from "./routes/visit-booking-route.js";
 import { requireRepairoApiKey } from "./security/require-repairo-api-key.js";
 
@@ -48,6 +50,8 @@ export async function buildServer(options: ServerOptions): Promise<FastifyInstan
   await server.register(paymentWebhookRoute);
   await server.register(kippsEventRoute);
   await server.register(videoHelpRoute);
+  await server.register(videoIntakeRoute);
+  await server.register(videoIntakeLinkRoute);
   await server.register(markedImageRoute);
 
   return server;
