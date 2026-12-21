@@ -45,7 +45,8 @@ export type IssueOutcome = (typeof issueOutcomes)[number];
 export type RepairStep = {
   instruction: string;
   label: string;
-  box: [number, number, number, number];
+  box: [number, number, number, number] | null;
+  point: [number, number] | null;
 };
 
 export type IssueReasoning = {
