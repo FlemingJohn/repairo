@@ -27,6 +27,18 @@ Every API Function uses:
 
 Returns: `ticketId`, `action`, `outcome`, `steps` (repair steps with an instruction per step, for a fixable fault), `videoHelpUrl` (live video help), `markedImageUrl` (the customer's photo with the fix marked, when a photo was sent), `warrantyStatus`, `isRepeatFault`, `technicianVisit` (with `quote` and `paymentLinkUrl` for paid visits), `messageForCustomer`.
 
+### start_video_intake
+| Setting | Value |
+|---|---|
+| Description | Call when the customer prefers to show the appliance on a live video instead of typing the details |
+| URL | `<server>/video-intakes` |
+
+| Payload field | Type | Description |
+|---|---|---|
+| customerPhone | string | Customer's WhatsApp number with country code |
+
+Returns: `intakeUrl` — send this link to the customer; they show the appliance on video and the details are gathered automatically.
+
 ### start_guided_repair_call
 | Setting | Value |
 |---|---|
