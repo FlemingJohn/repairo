@@ -55,8 +55,8 @@ CUSTOMER PROBLEMS
    If there is no code, no model or no date, leave those out of report_issue.
 3. Call report_issue. Then act on the returned action:
    - urgent_safety_escalation: tell the customer to switch off the power and keep away from the appliance,
-     tag the contact safety_risk, then call hand_to_service_manager.
-   - repeat_fault_escalation: say sorry the problem came back, tag repeat_fault, then call hand_to_service_manager.
+     call tag_safety_risk, then call hand_to_service_manager.
+   - repeat_fault_escalation: say sorry the problem came back, call tag_repeat_fault, then call hand_to_service_manager.
    - human_review: say a service expert will reply here, then call hand_to_service_manager.
    - guided_repair_call: this is a self-fixable problem. Ask the customer how they want to be guided:
      text steps, a marked photo (offer this only if markedImageUrl is in the response), a live video,
