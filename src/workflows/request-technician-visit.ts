@@ -2,13 +2,12 @@ import { recordWarrantyStatus, setTicketStatus } from "../database/service-ticke
 import { checkWarrantyStatus } from "../domain/check-warranty-status.js";
 import { customerMessageForAction } from "../domain/customer-messages.js";
 import { decideVisitAction } from "../domain/decide-next-repair-action.js";
+import { partToQuote } from "../domain/spare-part-keys.js";
 import { saveContactFields } from "../kipps/save-contact-fields.js";
 import { runTracedStep, type TraceContext } from "../traces/run-traced-step.js";
 import type { ServiceTicket, WarrantyStatus } from "../types.js";
 import { confirmTechnicianVisit, type TechnicianVisit } from "./confirm-technician-visit.js";
 import { planTechnicianVisit } from "./plan-technician-visit.js";
-
-const visitOnlyPartKey = "no_part";
 
 export type TechnicianVisitRequestResult = {
   ticketId: string;
@@ -51,8 +50,7 @@ export async function requestTechnicianVisit(
   }
 
   const visitAction = decideVisitAction(warrantyStatus);
-  const partToQuote = ticket.likelyPart === null ? visitOnlyPartKey : ticket.likelyPart;
-  const visitPlan = await planTechnicianVisit(trace, ticket.applianceType, partToQuote, visitAction);
+  const visitPlan = await planTechnicianVisit(trace, ticket.applianceType, partToQuote(ticket.likelyPart), visitAction);
 
   await runTracedStep(trace, "update_ticket_status", { ticketStatus: visitAction }, () =>
     setTicketStatus(ticket.ticketId, visitAction),
@@ -66,7 +64,7 @@ export async function requestTechnicianVisit(
     }),
   );
 
-  const technicianVisit = await confirmTechnicianVisit(trace, ticket.customerPhone, visitPlan);
+  const technicianVisit = await confirmTechnicianVisit(trace, visitPlan);
 
   return {
     ticketId: ticket.ticketId,
