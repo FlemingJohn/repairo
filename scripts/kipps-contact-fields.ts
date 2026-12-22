@@ -58,6 +58,7 @@ export const contactFields: ContactFieldDefinition[] = [
   { name: "is_working", type: "boolean" },
   { name: "escalation_reasons", type: "text" },
   { name: "payment_status", type: "single_select", options: ["pending", "paid"] },
+  { name: "payment_timing", type: "single_select", options: ["now", "after_repair"] },
   { name: "payment_link_url", type: "text" },
   { name: "quote_total_rupees", type: "number" },
   { name: "amount_paid_rupees", type: "number" },
