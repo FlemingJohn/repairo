@@ -45,6 +45,11 @@ const whatsappAgentId = readRequiredEnvironmentVariable("KIPPS_WHATSAPP_AGENT_ID
 const whatsappNumberId = readRequiredEnvironmentVariable("KIPPS_WHATSAPP_NUMBER_ID");
 const voiceAgentId = readRequiredEnvironmentVariable("KIPPS_VOICE_AGENT_ID");
 const serviceManagerPhone = readRequiredEnvironmentVariable("SERVICE_MANAGER_PHONE");
+const repairoPublicUrl = readRequiredEnvironmentVariable("REPAIRO_PUBLIC_URL");
+const repairoApiKey = readRequiredEnvironmentVariable("REPAIRO_API_KEY");
+
+const column = { trigger: 0, decide: 460, act: 920, retry: 1380, last: 1840 };
+const row = { escalated: 0, voiceCall: 360, voiceAudit: 700, payment: 1000, visit: 1340, resolved: 1680, guardrail: 2160 };
 
 const requestHeaders = { Authorization: `Api-Key ${kippsApiKey}`, "Content-Type": "application/json" };
 
@@ -92,7 +97,7 @@ function triggerNode(campaign: Campaign): WorkflowNode {
   return {
     id: triggerNodeId,
     type: "apiTriggerNode",
-    position: { x: 0, y: 360 },
+    position: { x: column.trigger, y: row.escalated },
     data: {
       label: "Repairo server: ticket event",
       customName: "Repairo server: ticket event",
@@ -103,11 +108,11 @@ function triggerNode(campaign: Campaign): WorkflowNode {
   };
 }
 
-function ticketStatusRouter(id: string, row: number, ticketStatus: string, name: string): WorkflowNode {
+function ticketStatusRouter(id: string, y: number, ticketStatus: string, name: string): WorkflowNode {
   return {
     id,
     type: "routerNode",
-    position: { x: 440, y: row * 240 },
+    position: { x: column.decide, y },
     data: { label: name, customName: name, contactField: "ticket_status", operator: "equals", value: ticketStatus },
   };
 }
@@ -172,6 +177,28 @@ function voiceCallNode(id: string, position: { x: number; y: number }, name: str
   };
 }
 
+type BodyField = { key: string; mode: "field"; field: string } | { key: string; mode: "static"; value: string };
+
+function guardrailAuditNode(id: string, position: { x: number; y: number }, name: string, body: BodyField[]): WorkflowNode {
+  return {
+    id,
+    type: "apiCallNode",
+    position,
+    data: {
+      label: name,
+      customName: name,
+      method: "POST",
+      url: `${repairoPublicUrl}/conversation-audits`,
+      headers: [{ key: "x-repairo-api-key", value: repairoApiKey }],
+      bodyMapping: body,
+    },
+  };
+}
+
+function conversationEndTriggerNode(id: string, position: { x: number; y: number }, name: string): WorkflowNode {
+  return { id, type: "whatsappConversationEndTriggerNode", position, data: { label: name, customName: name } };
+}
+
 function edge(source: string, target: string, sourceHandle?: string): WorkflowEdge {
   const handlePart = sourceHandle === undefined ? "" : `-${sourceHandle.replace(/\s+/g, "_")}`;
   const base = { id: `${source}${handlePart}-${target}`, source, target };
@@ -191,33 +218,45 @@ function buildWorkflow(campaign: Campaign, templates: Map<string, WhatsappTempla
 
   const nodes: WorkflowNode[] = [
     triggerNode(campaign),
-    ticketStatusRouter("router_escalated", 0, "escalated", "Escalated?"),
-    managerNotificationNode("notify_manager", { x: 880, y: 0 }, "Alert service manager", managerAlert, [
+    ticketStatusRouter("router_escalated", row.escalated, "escalated", "Escalated?"),
+    managerNotificationNode("notify_manager", { x: column.act, y: row.escalated }, "Alert service manager", managerAlert, [
       "{{ticket_id}}",
       "{{escalation_reasons}}",
       "{{phone_number}}",
     ]),
-    ticketStatusRouter("router_call", 1, "guided_call_started", "Voice call chosen?"),
-    voiceCallNode("call_customer", { x: 880, y: 240 }, "Guided repair call", noDelay),
-    voiceCallNode("call_retry", { x: 1320, y: 240 }, "Call again in 5 minutes", { delayType: "static", delayMinutes: 5 }),
-    managerNotificationNode("notify_unreachable", { x: 1760, y: 240 }, "Alert manager: customer unreachable", managerAlert, [
+    ticketStatusRouter("router_call", row.voiceCall, "guided_call_started", "Voice call chosen?"),
+    voiceCallNode("call_customer", { x: column.act, y: row.voiceCall }, "Guided repair call", noDelay),
+    voiceCallNode("call_retry", { x: column.retry, y: row.voiceCall }, "Call again in 5 minutes", { delayType: "static", delayMinutes: 5 }),
+    managerNotificationNode("notify_unreachable", { x: column.last, y: row.voiceCall }, "Alert manager: customer unreachable", managerAlert, [
       "{{ticket_id}}",
       "Customer did not pick up the guided repair call",
       "{{phone_number}}",
     ]),
-    ticketStatusRouter("router_payment", 2, "payment_received", "Payment received?"),
-    templateNode("send_payment_received", { x: 880, y: 480 }, "Payment received", requireTemplate(templates, "payment_received"), [
+    guardrailAuditNode("audit_voice_call", { x: column.retry, y: row.voiceAudit }, "Guardrail: audit the call", [
+      { key: "customerPhone", mode: "field", field: "phone_number" },
+      { key: "ticketId", mode: "field", field: "ticket_id" },
+      { key: "channel", mode: "static", value: "voice" },
+      { key: "transcript", mode: "field", field: "call:call_customer:transcript" },
+    ]),
+    ticketStatusRouter("router_payment", row.payment, "payment_received", "Payment received?"),
+    templateNode("send_payment_received", { x: column.act, y: row.payment }, "Payment received", requireTemplate(templates, "payment_received"), [
       "{{ticket_id}}",
     ], noDelay),
-    ticketStatusRouter("router_visit", 3, "visit_booked", "Visit booked?"),
-    templateNode("send_visit_reminder", { x: 880, y: 720 }, "Visit reminder", requireTemplate(templates, "visit_reminder"), [
+    ticketStatusRouter("router_visit", row.visit, "visit_booked", "Visit booked?"),
+    templateNode("send_visit_reminder", { x: column.act, y: row.visit }, "Visit reminder", requireTemplate(templates, "visit_reminder"), [
       "{{visit_date}}",
       "{{ticket_id}}",
     ], noDelay),
-    ticketStatusRouter("router_resolved", 4, "resolved", "Resolved?"),
-    templateNode("send_feedback_request", { x: 880, y: 960 }, "Ask for a rating", requireTemplate(templates, "feedback_request"), [
+    ticketStatusRouter("router_resolved", row.resolved, "resolved", "Resolved?"),
+    templateNode("send_feedback_request", { x: column.act, y: row.resolved }, "Ask for a rating", requireTemplate(templates, "feedback_request"), [
       "{{ticket_id}}",
     ], { delayType: "static", delayMinutes: 2 }),
+    conversationEndTriggerNode("chat_ended", { x: column.trigger, y: row.guardrail }, "WhatsApp chat ended"),
+    guardrailAuditNode("audit_whatsapp_chat", { x: column.decide, y: row.guardrail }, "Guardrail: audit the chat", [
+      { key: "customerPhone", mode: "field", field: "phone_number" },
+      { key: "ticketId", mode: "field", field: "ticket_id" },
+      { key: "channel", mode: "static", value: "whatsapp" },
+    ]),
   ];
 
   const edges: WorkflowEdge[] = [
@@ -228,6 +267,7 @@ function buildWorkflow(campaign: Campaign, templates: Map<string, WhatsappTempla
     edge("router_call", "router_payment", "false"),
     edge("call_customer", "call_retry", "no answer"),
     edge("call_customer", "call_retry", "cut mid ring"),
+    edge("call_customer", "audit_voice_call", "completed"),
     edge("call_retry", "notify_unreachable", "no answer"),
     edge("call_retry", "notify_unreachable", "cut mid ring"),
     edge("router_payment", "send_payment_received", "true"),
@@ -235,9 +275,10 @@ function buildWorkflow(campaign: Campaign, templates: Map<string, WhatsappTempla
     edge("router_visit", "send_visit_reminder", "true"),
     edge("router_visit", "router_resolved", "false"),
     edge("router_resolved", "send_feedback_request", "true"),
+    edge("chat_ended", "audit_whatsapp_chat"),
   ];
 
-  return { nodes, edges, viewport: { x: 0, y: 0, zoom: 0.6 } };
+  return { nodes, edges, viewport: { x: 40, y: 40, zoom: 0.45 } };
 }
 
 async function checkWorkflow(campaign: Campaign): Promise<boolean> {
