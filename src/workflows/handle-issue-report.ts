@@ -6,6 +6,7 @@ import { checkWarrantyStatus } from "../domain/check-warranty-status.js";
 import { createTicketId } from "../domain/create-ticket-id.js";
 import { customerMessageForAction } from "../domain/customer-messages.js";
 import { decideNextRepairAction } from "../domain/decide-next-repair-action.js";
+import { escalationReasonForAction, escalationReasonText } from "../domain/escalation-reasons.js";
 import { drawMarkedImage } from "../guided-image/draw-marked-image.js";
 import { storeMarkedImage } from "../guided-image/marked-image-store.js";
 import { saveContactFields } from "../kipps/save-contact-fields.js";
@@ -93,10 +94,13 @@ export async function handleIssueReport(issueReport: IssueReport, toolName: stri
     }),
   );
 
+  const escalationReason = escalationReasonForAction(action);
+
   await runTracedStep(trace, "save_kipps_contact", { action }, () =>
     saveContactFields(issueReport.customerPhone, {
       ticket_id: trace.ticketId,
-      ticket_status: action,
+      ticket_status: escalationReason === null ? action : "escalated",
+      escalation_reasons: escalationReason === null ? "" : escalationReasonText[escalationReason],
       appliance_type: issueReport.applianceType,
       model: issueReport.applianceModel,
       error_code: issueReport.errorCode,
