@@ -126,6 +126,10 @@ Every alert works the same way: the server saves `ticket_status = escalated` wit
 - **Tolerant inputs:** the functions accept what the AI actually sends ("AC", "fridge", blank fields, "March 2024"); anything unreadable is rejected with a clear reason the agent can fix, and the reason is logged.
 - Every agent and tool step is written to `agent_traces` (agent, tool, input, output, status, duration).
 
+<p align="center">
+  <img src="docs/guardrail-rules.png" alt="The 8 guardrail rules Gemini checks after every chat and call" width="100%">
+</p>
+
 ## Gemini Reasoning & Gemini Live
 
 Repairo uses Gemini in two distinct ways.
