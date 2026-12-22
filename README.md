@@ -48,7 +48,7 @@ Repairo replies in the **same language and mix the customer uses** — Tamil, Hi
   <img src="docs/architecture.png" alt="Repairo architecture and flow" width="100%">
 </p>
 
-Both channels — the WhatsApp agent and the voice agent — call the **same Repairo server** over the direct Kipps API, using the **same functions and knowledge base**. The server holds the business rules; the AI only talks and decides. An optional n8n "full flow" workflow is included as an alternative integration.
+Both channels — the WhatsApp agent and the voice agent — call the **same Repairo server** over the direct Kipps API, using the **same functions and knowledge base**. The server holds the business rules; the AI only talks and decides.
 
 The business logic — one diagnosis call, then plain first-match rules, and a human only when a rule says so:
 
@@ -67,7 +67,6 @@ The business logic — one diagnosis call, then plain first-match rules, and a h
 | **Payments** | Razorpay (payment links + signature-verified webhook) |
 | **Hosting** | Google Cloud Run, Cloud Scheduler (warm-up), Secret Manager |
 | **Web** | React + Vite (landing page and the video-help page) |
-| **Optional** | n8n (alternative integration), Kipps.AI n8n node |
 
 ## How We Used Kipps.AI
 
@@ -221,7 +220,6 @@ Checklist in the dashboard, then the helper scripts:
 ```bash
 npm run setup:kipps-contact-fields          # creates custom fields and tags
 npm run setup:kipps-service-workflow        # builds the 13-node service workflow and checks it
-npm run build:n8n-workflow                   # optional: writes the n8n workflow
 ```
 
 ### Run and test locally
