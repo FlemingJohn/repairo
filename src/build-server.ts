@@ -1,5 +1,6 @@
 import Fastify, { type FastifyInstance } from "fastify";
 import { ZodError } from "zod";
+import { conversationAuditRoute } from "./routes/conversation-audit-route.js";
 import { feedbackRoute } from "./routes/feedback-route.js";
 import { guidedCallOutcomeRoute } from "./routes/guided-call-outcome-route.js";
 import { guidedHelpChoiceRoute } from "./routes/guided-help-choice-route.js";
@@ -49,6 +50,7 @@ export async function buildServer(options: ServerOptions): Promise<FastifyInstan
   await server.register(technicianReportRoute);
   await server.register(feedbackRoute);
   await server.register(serviceManagerAlertRoute);
+  await server.register(conversationAuditRoute);
   await server.register(openTicketCheckRoute);
   await server.register(paymentWebhookRoute);
   await server.register(kippsEventRoute);
