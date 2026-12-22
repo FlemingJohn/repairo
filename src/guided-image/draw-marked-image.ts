@@ -51,6 +51,20 @@ function arrowShape(point: [number, number], index: number, dimensions: Dimensio
   ].join("");
 }
 
+function stepShape(step: RepairStep, index: number, dimensions: Dimensions): string {
+  if (step.point !== null) {
+    return arrowShape(step.point, index, dimensions);
+  }
+  if (step.box !== null) {
+    return boxShape(step.box, index, dimensions);
+  }
+  return "";
+}
+
+export function hasMarkedSpot(step: RepairStep): boolean {
+  return step.point !== null || step.box !== null;
+}
+
 export async function drawMarkedImage(photo: Buffer, steps: RepairStep[]): Promise<Buffer> {
   const image = sharp(photo).rotate();
   const metadata = await image.metadata();
@@ -64,9 +78,7 @@ export async function drawMarkedImage(photo: Buffer, steps: RepairStep[]): Promi
     fontSize: Math.round(Math.max(14, Math.round(width / 55)) * 1.2),
   };
 
-  const shapes = steps
-    .map((step, index) => (step.point !== null ? arrowShape(step.point, index, dimensions) : boxShape(step.box as [number, number, number, number], index, dimensions)))
-    .join("");
+  const shapes = steps.map((step, index) => stepShape(step, index, dimensions)).join("");
 
   const overlay = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">${shapes}</svg>`;
 
