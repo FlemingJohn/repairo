@@ -16,7 +16,7 @@ export default defineConfig({
       RAZORPAY_KEY_ID: "rzp_test_example",
       RAZORPAY_KEY_SECRET: "test-razorpay-secret",
       RAZORPAY_WEBHOOK_SECRET: "test-webhook-secret",
-      SERVICE_MANAGER_PHONE: "+910000000099",
+      REPAIRO_WHATSAPP_NUMBER: "910000000088",
     },
   },
 });
