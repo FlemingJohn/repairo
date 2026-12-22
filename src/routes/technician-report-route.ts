@@ -8,12 +8,13 @@ import { normalizeIndianPhone } from "../domain/normalize-indian-phone.js";
 import { runTracedStep, type TraceContext } from "../traces/run-traced-step.js";
 import type { TicketStatus } from "../types.js";
 import { closeTechnicianJob } from "../workflows/close-technician-job.js";
+import { phoneText, ticketIdText } from "./request-fields.js";
 
 const statusesThatCanBeClosed: TicketStatus[] = ["visit_booked", "payment_received"];
 
 const technicianReportShape = z.object({
-  ticketId: z.string().min(1),
-  technicianPhone: z.string().min(1),
+  ticketId: ticketIdText,
+  technicianPhone: phoneText,
   voiceNoteText: z.string().min(1),
 });
 
@@ -38,7 +39,7 @@ export async function technicianReportRoute(server: FastifyInstance): Promise<vo
       return reply.status(409).send({ accepted: false, reason: `No technician is assigned to ticket ${ticket.ticketId}.` });
     }
     const assignedTechnician = await findTechnicianById(ticket.technicianId);
-    const senderPhone = normalizeIndianPhone(reportRequest.technicianPhone);
+    const senderPhone = reportRequest.technicianPhone;
     if (normalizeIndianPhone(assignedTechnician.phone) !== senderPhone) {
       return reply.status(403).send({
         accepted: false,
