@@ -34,8 +34,8 @@ export async function createPaymentLink(
       description,
       reference_id: ticketId,
       customer: { contact: customerPhone },
-      notify: { sms: false, email: false },
-      reminder_enable: false,
+      notify: { sms: true, email: false },
+      reminder_enable: true,
       notes: { ticket_id: ticketId },
     }),
   });
