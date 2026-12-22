@@ -6,7 +6,7 @@ import type { GuidedHelpMode } from "../domain/parse-guided-help-mode.js";
 import { saveContactFields } from "../kipps/save-contact-fields.js";
 import { runTracedStep, type TraceContext } from "../traces/run-traced-step.js";
 import type { TicketStatus } from "../types.js";
-import { guidedHelpModeText } from "./request-fields.js";
+import { guidedHelpModeText, ticketIdText } from "./request-fields.js";
 
 const ticketStatusForMode: Record<GuidedHelpMode, TicketStatus> = {
   text: "guided_text",
@@ -16,7 +16,7 @@ const ticketStatusForMode: Record<GuidedHelpMode, TicketStatus> = {
 };
 
 const guidedHelpChoiceShape = z.object({
-  ticketId: z.string().min(1),
+  ticketId: ticketIdText,
   mode: guidedHelpModeText,
 });
 
