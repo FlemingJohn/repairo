@@ -33,8 +33,8 @@ Repairo is an autonomous service agent on WhatsApp (and now on a phone call), bu
 | **Decide** | One **Gemini reasoning** call (text + media) returns an outcome and repair steps; warranty (invoice date), repeat-fault and prices stay deterministic; plain rules pick one of seven actions. The invoice is asked for **only when a technician visit is needed**, never up front |
 | **Guided repair** | For fixable faults, the customer picks how to be guided — **text steps, a marked photo, a live Gemini Live video, or a live voice call** — all in the customer's language, pointing at the exact part |
 | **Visit** | Otherwise a technician is assigned **with the likely part**; out-of-warranty repairs get a Razorpay link first |
-| **Follow-up** | Kipps campaigns send a visit reminder and a feedback request |
-| **Escalate** | Low rating, repeat fault, safety risk, unclear diagnosis or a stuck ticket go to a human |
+| **Follow-up** | One Kipps workflow sends the payment receipt, visit reminder and rating request, and places the guided voice call |
+| **Escalate** | Low rating, repeat fault, safety risk, unclear diagnosis or a stuck ticket alert the service manager on WhatsApp, and the AI keeps replying (no manual handoff) |
 
 This is a full **SAVE → ACTION → FOLLOW-UP** workflow: every step updates the Kipps Contact and the ticket history, acts, and then follows up.
 
@@ -77,9 +77,9 @@ The business logic — one diagnosis call, then plain first-match rules, and a h
 | **Voice Agent** | A realtime `gemini-4-live` phone agent, same functions and knowledge base as the chat agent; inbound and outbound calls |
 | **Contacts (CMS)** | One shared memory per customer — custom fields and tags written by the server, read by the agents and campaigns. `customerPhone` and `ticketId` come from the contact, so the customer is never asked |
 | **Knowledge Base** | Error-code meanings, safe troubleshooting steps, warranty policy — the agents answer from the manual |
-| **API Functions** | `report_issue` (accepts photos/videos via `mediaUrls`; model, code and invoice are optional so diagnosis never waits on paperwork), `start_video_intake`, `start_guided_repair_call`, `confirm_visit_booking`, `submit_rating` — the agent calls the Repairo server |
-| **Built-in functions** | `find_customer` (Find Contact by Field), `tag_safety_risk` / `tag_repeat_fault` (Tag Contact), `hand_to_service_manager` (Assign to Human Agent) |
-| **Campaigns** | A contact-field webhook (SAVE) and contact-triggered reminder, payment and feedback templates (FOLLOW-UP) |
+| **API Functions** | `report_issue` (accepts photos/videos via `mediaUrls`; model, code and invoice are optional, and everyday words like "AC" or "March 2024" are understood), `choose_guided_help`, `request_technician_visit`, `confirm_visit_booking`, `submit_rating`, `alert_service_manager`, `start_video_intake`, `submit_technician_report` — the agent calls the Repairo server |
+| **Built-in functions** | `find_customer` (Find Contact by Field), `tag_safety_risk` / `tag_repeat_fault` (Tag Contact) |
+| **Workflow campaign** | `repairo-service-workflow`, 13 nodes: API trigger (SAVE to Contacts) → routers on `ticket_status` (DECIDE) → manager alert, voice call with retry (ACTION) → payment, reminder and rating templates (FOLLOW-UP). Built by `npm run setup:kipps-service-workflow` — see [`kipps/workflow/`](kipps/workflow/repairo-service-workflow.md) |
 
 Setup text for every Kipps piece is in [`kipps/`](kipps/README.md).
 
@@ -128,7 +128,7 @@ The server sends the customer's words and any attached **photo, PDF or video**, 
 Because the model can only return one of four outcomes and a known part key, it **cannot hallucinate** a part, a price or a warranty decision — and warranty, prices and repeat-fault checks are computed in code, never by the model.
 
 **Gemini Live (guided video help).**
-For a fixable fault, Repairo sends a **signed, 30-minute, single-ticket link**. The customer opens it on their phone; Gemini Live **sees the appliance through the camera**, talks them through the fix in their language using the manual for that model, and **draws a box around** what to press or clean (`highlight_area`). When it is done it calls `report_repair_outcome`, and the server resolves the ticket or plans a visit. The server mints a **one-time Gemini Live token** with the instructions, manual and tools locked inside — **the API key never reaches the phone**. The realtime voice agent uses the same Gemini Live model on a phone call.
+For a fixable fault, Repairo sends a **signed, 30-minute, single-ticket link**. The customer opens it on their phone; Gemini Live **sees the appliance through the camera**, talks them through the fix in their language using the manual for that model, and **draws a box around** what to press or clean (`highlight_area`). When it is done it calls `report_repair_outcome`, and the server resolves the ticket; if it is not fixed, a **Back to WhatsApp** button returns the customer to the chat to try another way or book a technician. The server mints a **one-time Gemini Live token** with the instructions, manual and tools locked inside — **the API key never reaches the phone**. The realtime voice agent uses the same Gemini Live model on a phone call.
 
 **Gemini Live (video intake).**
 A customer who would rather show the appliance than type taps `start_video_intake` and opens the same kind of signed link. The Live model watches through the camera, asks for the appliance, problem, model and error code, fills each field as it learns it (`set_field`), and submits them (`submit_issue_details`). The diagnosis then runs exactly as if the details had been typed — so a customer who cannot name the fault or read a code can still get a diagnosis.
@@ -167,14 +167,17 @@ cp .env.example .env     # then fill every value
 | `KIPPS_API_BASE_URL` | `https://backend.kipps.ai` |
 | `KIPPS_API_KEY` | Your Kipps developer API key |
 | `KIPPS_WHATSAPP_AGENT_ID` | The WhatsApp agent's UUID |
-| `KIPPS_CONTACT_UPDATE_WEBHOOK_URL` | The save-contact campaign's inbound webhook |
+| `KIPPS_CONTACT_UPDATE_WEBHOOK_URL` | The service workflow's API trigger URL |
+| `KIPPS_WHATSAPP_NUMBER_ID` | Connected WhatsApp number that sends the workflow templates (setup script) |
+| `KIPPS_VOICE_AGENT_ID` | Voice agent the workflow calls with (setup script) |
 | `REPAIRO_GEMINI_API_KEY` | Gemini key (diagnosis + Gemini Live) |
 | `DATABASE_URL` | Supabase pooler connection string |
 | `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` | Razorpay test keys |
 | `RAZORPAY_WEBHOOK_SECRET` | Secret you set on the Razorpay webhook |
 | `REPAIRO_SERVER_URL` / `REPAIRO_PUBLIC_URL` | The deployed Cloud Run URL |
 | `VIDEO_HELP_LINK_SECRET` | Signs the video-help links — `openssl rand -hex 32` |
-| `SERVICE_MANAGER_PHONE` | WhatsApp number that receives escalations |
+| `SERVICE_MANAGER_PHONE` | WhatsApp number that receives escalations (setup script) |
+| `REPAIRO_WHATSAPP_NUMBER` | Your WhatsApp business number, digits only, for the Back to WhatsApp button |
 
 ### 3. Supabase (database)
 
@@ -210,14 +213,14 @@ Checklist in the dashboard, then the helper scripts:
 
 - [ ] Create a **WhatsApp AI Agent** and connect your number (coexistence)
 - [ ] Upload the **Knowledge Base** files from [`kipps/knowledge-base/`](kipps/knowledge-base/)
-- [ ] Add the **API Functions** (`report_issue`, `start_video_intake`, `start_guided_repair_call`, `confirm_visit_booking`, `submit_rating`) pointing at the Cloud Run URL, with the `x-repairo-api-key` header — see [`kipps/whatsapp-agent/functions.md`](kipps/whatsapp-agent/functions.md)
-- [ ] Add the **built-in functions** — `find_customer` (Find Contact by Field), `tag_safety_risk` / `tag_repeat_fault` (Tag Contact), `hand_to_service_manager` (Assign to Human Agent)
+- [ ] Add the **API Functions** (`report_issue`, `choose_guided_help`, `request_technician_visit`, `confirm_visit_booking`, `submit_rating`, `alert_service_manager`, `start_video_intake`, `submit_technician_report`) pointing at the Cloud Run URL, with the `x-repairo-api-key` header — see [`kipps/whatsapp-agent/functions.md`](kipps/whatsapp-agent/functions.md)
+- [ ] Add the **built-in functions** — `find_customer` (Find Contact by Field), `tag_safety_risk` / `tag_repeat_fault` (Tag Contact). Do not add Assign to Human Agent: it turns the AI off for that chat
 - [ ] Paste the **agent instructions** from [`kipps/whatsapp-agent/agent-instructions.md`](kipps/whatsapp-agent/agent-instructions.md) into the AI tab and train
 - [ ] (Optional) Create a **Voice Agent**, set it to **realtime Gemini**, attach your Gemini key, and buy a number for calls
 
 ```bash
 npm run setup:kipps-contact-fields          # creates custom fields and tags
-npm run setup:kipps-contact-save-campaign    # creates and starts the SAVE campaign
+npm run setup:kipps-service-workflow        # builds the 13-node service workflow and checks it
 npm run build:n8n-workflow                   # optional: writes the n8n workflow
 ```
 
@@ -225,7 +228,7 @@ npm run build:n8n-workflow                   # optional: writes the n8n workflow
 
 ```bash
 npm run typecheck
-npm test            # 63 tests
+npm test            # 84 tests
 npm run dev         # http://localhost:3100
 ```
 
