@@ -5,10 +5,11 @@ import { addDays, isAfterToday, toDateText, todayInIndia } from "../domain/dates
 import { saveContactFields } from "../kipps/save-contact-fields.js";
 import { runTracedStep, type TraceContext } from "../traces/run-traced-step.js";
 import { visitSlots } from "../types.js";
+import { ticketIdText } from "./request-fields.js";
 
 const visitBookingShape = z
   .object({
-    ticketId: z.string(),
+    ticketId: ticketIdText,
     visitDate: z.string().date(),
     visitSlot: z.enum(visitSlots),
     visitNote: z.string().max(300).optional(),
