@@ -1,5 +1,7 @@
+import { randomUUID } from "node:crypto";
 import { reasonAboutIssue } from "../ai/reason-about-issue.js";
 import { environmentVariables } from "../config/environment-variables.js";
+import { saveMarkedHelp } from "../database/marked-help-repository.js";
 import { createServiceTicket, hasSameFaultWithin30Days } from "../database/service-tickets-repository.js";
 import { listSparePartChoices } from "../database/spare-parts-repository.js";
 import { checkWarrantyStatus } from "../domain/check-warranty-status.js";
@@ -7,8 +9,7 @@ import { createTicketId } from "../domain/create-ticket-id.js";
 import { customerMessageForAction } from "../domain/customer-messages.js";
 import { decideNextRepairAction } from "../domain/decide-next-repair-action.js";
 import { escalationReasonForAction, escalationReasonText } from "../domain/escalation-reasons.js";
-import { drawMarkedImage, hasMarkedSpot } from "../guided-image/draw-marked-image.js";
-import { storeMarkedImage } from "../guided-image/marked-image-store.js";
+import { hasMarkedSpot, shrinkPhoto } from "../guided-image/draw-marked-image.js";
 import { saveContactFields } from "../kipps/save-contact-fields.js";
 import { fetchMedia } from "../media/fetch-media.js";
 import { runTracedStep, type TraceContext } from "../traces/run-traced-step.js";
@@ -67,7 +68,7 @@ export async function handleIssueReport(issueReport: IssueReport, toolName: stri
       steps: [],
       technicianVisit: null,
       videoHelpUrl: null,
-      markedImageUrl: null,
+      markedHelpUrl: null,
       messageForCustomer: customerMessageForAction[action],
     };
   }
@@ -115,12 +116,13 @@ export async function handleIssueReport(issueReport: IssueReport, toolName: stri
   const videoHelpUrl = action === "guided_repair_call" ? createVideoHelpUrl(trace.ticketId) : null;
 
   const firstImage = media.find((item) => item.mimeType.startsWith("image/"));
-  const markedImageUrl =
+  const markedHelpUrl =
     action === "guided_repair_call" && reasoning.steps.some(hasMarkedSpot) && firstImage !== undefined
-      ? await runTracedStep(trace, "draw_marked_image", { steps: reasoning.steps.length }, async () => {
-          const png = await drawMarkedImage(Buffer.from(firstImage.base64, "base64"), reasoning.steps);
-          const token = storeMarkedImage(png);
-          return `${environmentVariables.repairoPublicUrl}/marked-images/${token}`;
+      ? await runTracedStep(trace, "save_marked_help", { steps: reasoning.steps.length }, async () => {
+          const photoJpeg = await shrinkPhoto(Buffer.from(firstImage.base64, "base64"));
+          const token = randomUUID();
+          await saveMarkedHelp(token, trace.ticketId, photoJpeg, reasoning.steps);
+          return `${environmentVariables.repairoPublicUrl}/marked-help/${token}`;
         })
       : null;
 
@@ -133,7 +135,7 @@ export async function handleIssueReport(issueReport: IssueReport, toolName: stri
     steps: reasoning.steps,
     technicianVisit,
     videoHelpUrl,
-    markedImageUrl,
+    markedHelpUrl,
     messageForCustomer: customerMessageForAction[action],
   };
 }
