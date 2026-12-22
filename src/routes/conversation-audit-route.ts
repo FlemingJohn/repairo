@@ -3,19 +3,18 @@ import { z } from "zod";
 import { auditConversation, type GuardrailFinding, type TranscriptLine } from "../ai/audit-conversation.js";
 import { setTicketStatus } from "../database/service-tickets-repository.js";
 import { escalationReasonText } from "../domain/escalation-reasons.js";
-import { normalizeIndianPhone } from "../domain/normalize-indian-phone.js";
 import { parseCallTranscript } from "../domain/parse-call-transcript.js";
 import { readRecentWhatsappMessages } from "../kipps/read-recent-whatsapp-messages.js";
 import { saveContactFields } from "../kipps/save-contact-fields.js";
 import { runTracedStep, type TraceContext } from "../traces/run-traced-step.js";
-import { optionalText } from "./request-fields.js";
+import { optionalText, optionalTicketIdText, phoneText } from "./request-fields.js";
 
 const noTicketYet = "none";
 
 const conversationAuditShape = z
   .object({
-    customerPhone: z.string().min(1),
-    ticketId: optionalText,
+    customerPhone: phoneText,
+    ticketId: optionalTicketIdText,
     channel: z.enum(["whatsapp", "voice"]),
     transcript: optionalText,
   })
@@ -32,7 +31,7 @@ function describeFindings(findings: GuardrailFinding[]): string {
 export async function conversationAuditRoute(server: FastifyInstance): Promise<void> {
   server.post("/conversation-audits", async (request) => {
     const audit = conversationAuditShape.parse(request.body);
-    const customerPhone = normalizeIndianPhone(audit.customerPhone);
+    const customerPhone = audit.customerPhone;
     const ticketId = audit.ticketId === undefined ? noTicketYet : audit.ticketId;
     const trace: TraceContext = { ticketId, agentName: "repairo_guardrail", toolName: `audit_${audit.channel}_conversation` };
 
