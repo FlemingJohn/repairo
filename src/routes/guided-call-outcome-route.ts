@@ -1,7 +1,9 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { findServiceTicket } from "../database/service-tickets-repository.js";
+import { isSafetyRiskSummary } from "../domain/is-safety-risk-summary.js";
 import type { TraceContext } from "../traces/run-traced-step.js";
+import { escalateTicket } from "../workflows/escalate-ticket.js";
 import { finishGuidedHelp } from "../workflows/finish-guided-help.js";
 
 const guidedCallOutcomeShape = z.object({
@@ -19,7 +21,9 @@ export async function guidedCallOutcomeRoute(server: FastifyInstance): Promise<v
       toolName: "report_call_outcome",
     };
     const ticket = await findServiceTicket(outcome.ticketId);
-    const result = await finishGuidedHelp(trace, ticket, outcome.isFixed, outcome.callSummary);
+    const result = isSafetyRiskSummary(outcome.callSummary)
+      ? await escalateTicket(trace, ticket, "safety_risk", outcome.callSummary)
+      : await finishGuidedHelp(trace, ticket, outcome.isFixed, outcome.callSummary);
 
     return { ticketId: ticket.ticketId, ...result };
   });
