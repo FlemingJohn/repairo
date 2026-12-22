@@ -83,6 +83,14 @@ The business logic — one diagnosis call, then plain first-match rules, and a h
 
 Setup text for every Kipps piece is in [`kipps/`](kipps/README.md).
 
+### The Kipps workflow
+
+Every ticket event from the Repairo server enters one Kipps workflow campaign. It saves the event on the contact, routes it by `ticket_status`, and acts or follows up on WhatsApp and by phone. A separate guardrail lane audits every finished chat and call.
+
+<p align="center">
+  <img src="docs/kipps-workflow.png" alt="Repairo service workflow in Kipps: ticket event, save to contacts, route by status, then guided call, receipt, reminder, rating ask or manager alert, plus the guardrail audit" width="100%">
+</p>
+
 ## Escalation & Guardrails
 
 **Escalation — the service manager is alerted only when a rule says so, and the AI keeps replying:**
@@ -95,6 +103,7 @@ Setup text for every Kipps piece is in [`kipps/`](kipps/README.md).
 | Guided fix did not work | video help, voice call | Customer returns to WhatsApp and tries another way; after two ways, a technician visit |
 | Customer asks for a person | `/service-manager-alerts` | Manager alerted, chat stays with the AI |
 | Customer did not pick up the guided call | Kipps workflow | One retry after 5 minutes, then manager alerted |
+| Voice call asked for outside 9 AM to 8 PM | `/guided-help-choices` | No call is placed; the customer is told the calling hours and offered text, photo or video help now |
 | Technician could not fix | `/technician-reports` | Manager alerted to arrange a revisit |
 | Rating below 3 / "problem is back" | `/feedback` | Manager alerted |
 | Guardrail rule broken in a chat or call | `/conversation-audits` | Manager alerted to review the AI's reply |
