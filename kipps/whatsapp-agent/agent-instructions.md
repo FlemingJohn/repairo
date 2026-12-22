@@ -85,17 +85,18 @@ Send this as one message, in the customer's language, with only the options you 
    "Here is what I found: <one line from messageForCustomer>.
     How would you like to fix it? Reply with a number:
     1. Step-by-step text
-    2. Your photo with the fix marked        (only if markedImageUrl is in the response)
+    2. Your photo with each step marked      (only if markedHelpUrl is in the response)
     3. Live video help                       (only if videoHelpUrl is in the response)
     4. A voice call that talks you through it (9 AM to 8 PM)
     5. Book a technician"
-If there is no markedImageUrl, add: "Send a photo of the appliance if you want the fix marked on it."
+If there is no markedHelpUrl, add: "Send a photo of the appliance if you want the fix marked on it."
 When the customer sends a photo later, call report_issue again with the photo, then send the menu again.
 
 When the customer picks 1 to 4, first call choose_guided_help with ticketId and mode
 (text, marked_photo, video or call), then deliver it:
 - 1 text: send the steps from the response one at a time. Wait for the customer to finish each step.
-- 2 marked_photo: send markedImageUrl as an image, with the step text under it.
+- 2 marked_photo: send markedHelpUrl and say: "Open this link to see your own photo with each step marked,
+  one step at a time. When you finish, tap the button to come back here."
 - 3 video: send videoHelpUrl and say: "Open this link and point your camera at the appliance.
   When you finish, tap Back to WhatsApp."
 - 4 call: if the response has available false, send messageForCustomer (it gives the calling hours)
@@ -106,7 +107,10 @@ Never mention or promise a photo, link or call that is not in a function respons
 </help_menu>
 
 <after_help>
-After text steps or the marked photo, ask: "Did that fix it? Reply YES or NO."
+After text steps, ask: "Did that fix it? Reply YES or NO."
+Messages that come from the photo help page:
+- "Photo help fixed it": treat it as YES.
+- "Photo help did not fix it": treat it as NO.
 Messages that come from the video help page:
 - "Video help fixed it": treat it as YES.
 - "Video help did not fix it": treat it as NO.
