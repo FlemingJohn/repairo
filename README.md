@@ -78,7 +78,7 @@ The business logic — one diagnosis call, then plain first-match rules, and a h
 | **Knowledge Base** | Error-code meanings, safe troubleshooting steps, warranty policy — the agents answer from the manual |
 | **API Functions** | `report_issue` (accepts photos/videos via `mediaUrls`; model, code and invoice are optional, and everyday words like "AC" or "March 2024" are understood), `choose_guided_help`, `request_technician_visit`, `confirm_visit_booking`, `submit_rating`, `alert_service_manager`, `start_video_intake`, `submit_technician_report` — the agent calls the Repairo server |
 | **Built-in functions** | `find_customer` (Find Contact by Field), `tag_safety_risk` / `tag_repeat_fault` (Tag Contact) |
-| **Workflow campaign** | `repairo-service-workflow`, 13 nodes: API trigger (SAVE to Contacts) → routers on `ticket_status` (DECIDE) → manager alert, voice call with retry (ACTION) → payment, reminder and rating templates (FOLLOW-UP). Built by `npm run setup:kipps-service-workflow` — see [`kipps/workflow/`](kipps/workflow/repairo-service-workflow.md) |
+| **Workflow campaign** | `repairo-service-workflow`, 16 nodes in two lanes: API trigger (SAVE to Contacts) → routers on `ticket_status` (DECIDE) → manager alert, voice call with retry (ACTION) → payment, reminder and rating templates (FOLLOW-UP); plus a **guardrail lane** that audits every finished chat and call with Gemini and escalates rule breaks. Built by `npm run setup:kipps-service-workflow` — see [`kipps/workflow/`](kipps/workflow/repairo-service-workflow.md) |
 
 Setup text for every Kipps piece is in [`kipps/`](kipps/README.md).
 
@@ -219,14 +219,14 @@ Checklist in the dashboard, then the helper scripts:
 
 ```bash
 npm run setup:kipps-contact-fields          # creates custom fields and tags
-npm run setup:kipps-service-workflow        # builds the 13-node service workflow and checks it
+npm run setup:kipps-service-workflow        # builds the 16-node service workflow and checks it
 ```
 
 ### Run and test locally
 
 ```bash
 npm run typecheck
-npm test            # 84 tests
+npm test            # 88 tests
 npm run dev         # http://localhost:3100
 ```
 
