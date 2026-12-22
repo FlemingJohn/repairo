@@ -39,3 +39,7 @@ export function nextCallingTimeText(now: Date): string {
   const { hour } = indiaHourAndMinute(now);
   return hour < firstCallingHour ? "today at 9 AM" : "tomorrow at 9 AM";
 }
+
+export function expertCallbackText(now: Date): string {
+  return isWithinCallingHours(now) ? "shortly" : nextCallingTimeText(now);
+}
