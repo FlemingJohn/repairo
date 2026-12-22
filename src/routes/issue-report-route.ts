@@ -1,19 +1,20 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { normalizeIndianPhone } from "../domain/normalize-indian-phone.js";
-import { applianceTypes, type IssueReport } from "../types.js";
+import type { IssueReport } from "../types.js";
 import { handleIssueReport } from "../workflows/handle-issue-report.js";
+import { applianceTypeText, optionalPurchaseDate, optionalText } from "./request-fields.js";
 
 const noErrorCode = "none";
 
 const issueReportShape = z.object({
-  customerPhone: z.string(),
-  applianceType: z.enum(applianceTypes),
-  applianceModel: z.string().optional(),
-  errorCode: z.string().optional(),
-  errorCodeMeaning: z.string().optional(),
-  problemDescription: z.string(),
-  purchaseDate: z.string().date().optional(),
+  customerPhone: z.string().min(1),
+  applianceType: applianceTypeText,
+  applianceModel: optionalText,
+  errorCode: optionalText,
+  errorCodeMeaning: optionalText,
+  problemDescription: z.string().min(1),
+  purchaseDate: optionalPurchaseDate,
   mediaUrls: z.union([z.string(), z.array(z.string())]).optional(),
 });
 
