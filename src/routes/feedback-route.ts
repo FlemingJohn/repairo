@@ -9,11 +9,12 @@ import {
 import { findEscalationReasons } from "../domain/find-escalation-reasons.js";
 import { saveContactFields } from "../kipps/save-contact-fields.js";
 import { runTracedStep, type TraceContext } from "../traces/run-traced-step.js";
+import { ticketIdText } from "./request-fields.js";
 
 const noErrorCode = "none";
 
 const feedbackShape = z.object({
-  ticketId: z.string(),
+  ticketId: ticketIdText,
   rating: z.coerce.number().int().min(1).max(5),
   isWorking: z.union([z.boolean(), z.enum(["true", "false"]).transform((value) => value === "true")]),
   comment: z.string().max(300).optional(),
