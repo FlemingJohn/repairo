@@ -18,6 +18,7 @@
   .hidden { display: none !important; }
   button { font: inherit; border: 0; border-radius: 999px; padding: 14px 20px; min-height: 48px; cursor: pointer; }
   .primary { background: #2f7d68; color: #ffffff; font-weight: 500; }
+  .whatsapp-link { display: inline-block; padding: 12px 20px; border-radius: 10px; text-decoration: none; margin-top: 8px; }
   .secondary { background: #24352f; color: #f2f5f3; }
   .danger { background: #c2412d; color: #ffffff; }
   .stage { position: relative; width: 100%; aspect-ratio: 3 / 4; background: #000000; }
@@ -73,7 +74,7 @@
 
   <section class="panel hidden" id="result-panel">
     <p id="result-text"></p>
-    <p>You can close this page. Your Repairo WhatsApp chat has the details.</p>
+    <a class="primary whatsapp-link hidden" id="whatsapp-link">Back to WhatsApp</a>
   </section>
 </main>
 <script type="module" src="/video-help-assets/video-help.js"></script>
