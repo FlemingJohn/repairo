@@ -2,7 +2,7 @@ import Fastify, { type FastifyInstance } from "fastify";
 import { ZodError } from "zod";
 import { feedbackRoute } from "./routes/feedback-route.js";
 import { guidedCallOutcomeRoute } from "./routes/guided-call-outcome-route.js";
-import { guidedRepairCallRoute } from "./routes/guided-repair-call-route.js";
+import { guidedHelpChoiceRoute } from "./routes/guided-help-choice-route.js";
 import { healthRoute } from "./routes/health-route.js";
 import { issueReportRoute } from "./routes/issue-report-route.js";
 import { kippsEventRoute } from "./routes/kipps-event-route.js";
@@ -12,6 +12,7 @@ import { openTicketCheckRoute } from "./routes/open-ticket-check-route.js";
 import { paymentWebhookRoute } from "./routes/payment-webhook-route.js";
 import { serviceManagerAlertRoute } from "./routes/service-manager-alert-route.js";
 import { technicianReportRoute } from "./routes/technician-report-route.js";
+import { technicianVisitRequestRoute } from "./routes/technician-visit-request-route.js";
 import { videoHelpRoute } from "./routes/video-help-route.js";
 import { videoIntakeLinkRoute } from "./routes/video-intake-link-route.js";
 import { videoIntakeRoute } from "./routes/video-intake-route.js";
@@ -31,6 +32,7 @@ export async function buildServer(options: ServerOptions): Promise<FastifyInstan
 
   server.setErrorHandler<Error>((error, request, reply) => {
     if (error instanceof ZodError) {
+      request.log.warn({ url: request.url, details: error.issues }, "rejected invalid request");
       return reply.status(400).send({ error: "Invalid request", details: error.issues });
     }
     request.log.error(error);
@@ -40,8 +42,9 @@ export async function buildServer(options: ServerOptions): Promise<FastifyInstan
   await server.register(landingPageRoute, { landingFolder: options.landingFolder });
   await server.register(healthRoute);
   await server.register(issueReportRoute);
-  await server.register(guidedRepairCallRoute);
+  await server.register(guidedHelpChoiceRoute);
   await server.register(guidedCallOutcomeRoute);
+  await server.register(technicianVisitRequestRoute);
   await server.register(visitBookingRoute);
   await server.register(technicianReportRoute);
   await server.register(feedbackRoute);
