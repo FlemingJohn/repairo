@@ -16,3 +16,17 @@ export async function findTechnicianForAppliance(applianceType: ApplianceType): 
   }
   return technician;
 }
+
+export async function findTechnicianById(technicianId: number): Promise<Technician> {
+  const rows = await database<Technician[]>`
+    select id, name, phone
+    from technicians
+    where id = ${technicianId}
+  `;
+
+  const technician = rows[0];
+  if (technician === undefined) {
+    throw new Error(`No technician with id ${technicianId}`);
+  }
+  return technician;
+}
