@@ -3,12 +3,14 @@ import type { FastifyInstance } from "fastify";
 import { createLiveSessionToken } from "../../src/ai/create-live-session-token.js";
 import { findManualSections } from "../../src/database/manual-sections-repository.js";
 import { findServiceTicket } from "../../src/database/service-tickets-repository.js";
+import { saveContactFields } from "../../src/kipps/save-contact-fields.js";
 import { createVideoHelpLinkToken } from "../../src/video-help/video-help-link.js";
 import { finishGuidedHelp } from "../../src/workflows/finish-guided-help.js";
 import { startTestServer } from "../helpers/start-test-server.js";
 
 vi.mock("../../src/database/agent-traces-repository.js", () => ({ recordAgentTrace: vi.fn() }));
-vi.mock("../../src/database/service-tickets-repository.js", () => ({ findServiceTicket: vi.fn() }));
+vi.mock("../../src/database/service-tickets-repository.js", () => ({ findServiceTicket: vi.fn(), setTicketStatus: vi.fn() }));
+vi.mock("../../src/kipps/save-contact-fields.js", () => ({ saveContactFields: vi.fn() }));
 vi.mock("../../src/database/manual-sections-repository.js", () => ({ findManualSections: vi.fn() }));
 vi.mock("../../src/ai/create-live-session-token.js", () => ({ createLiveSessionToken: vi.fn(), liveSessionModel: "gemini-4-live", repairSessionTools: [] }));
 vi.mock("../../src/workflows/finish-guided-help.js", () => ({ finishGuidedHelp: vi.fn() }));
@@ -80,8 +82,8 @@ describe("video help", () => {
     expect(createLiveSessionToken).not.toHaveBeenCalled();
   });
 
-  it("finishes the ticket with the video help outcome", async () => {
-    vi.mocked(finishGuidedHelp).mockResolvedValue({ ticketStatus: "resolved", technicianVisit: null });
+  it("finishes the ticket with the video help outcome and the WhatsApp number to return to", async () => {
+    vi.mocked(finishGuidedHelp).mockResolvedValue({ ticketStatus: "resolved" });
 
     const response = await server.inject({
       method: "POST",
@@ -89,8 +91,23 @@ describe("video help", () => {
       payload: { isFixed: true, whatWasSeen: "Filter cleaned, E4 gone" },
     });
 
-    expect(response.json()).toEqual({ ticketId: "RP-5", ticketStatus: "resolved", technicianVisit: null });
+    expect(response.json()).toEqual({ ticketId: "RP-5", ticketStatus: "resolved", whatsappNumber: "910000000088" });
     expect(finishGuidedHelp).toHaveBeenCalledWith(expect.anything(), ticket, true, "Video help: Filter cleaned, E4 gone");
+  });
+
+  it("escalates instead of finishing when a safety risk was seen on video", async () => {
+    const response = await server.inject({
+      method: "POST",
+      url: `/video-help/${freshLink()}/outcome`,
+      payload: { isFixed: false, whatWasSeen: "Safety risk: sparks near the plug" },
+    });
+
+    expect(response.json().ticketStatus).toBe("escalated");
+    expect(finishGuidedHelp).not.toHaveBeenCalled();
+    expect(saveContactFields).toHaveBeenCalledWith(
+      "+910000000001",
+      expect.objectContaining({ ticket_status: "escalated", escalation_reasons: "Safety risk reported" }),
+    );
   });
 
   it("serves the page script", async () => {
