@@ -10,7 +10,7 @@ Everything Repairo needs inside Kipps, in the order to set it up.
 | 4 | WhatsApp AI Agent "Repairo Service Agent": instructions, functions, Knowledge Base | `whatsapp-agent/` |
 | 5 | WhatsApp templates (Meta approval takes time) | `whatsapp-templates.md` |
 | 6 | Voice Agent "Repairo Voice Agent" | `voice-agent/` |
-| 7 | Workflow "repairo-service-workflow" (`npm run setup:kipps-service-workflow`), then pick the calling number on the two Phone Call nodes | `workflow/repairo-service-workflow.md` |
+| 7 | Workflow "repairo-service-workflow" (`npm run setup:kipps-service-workflow`), then pick the calling number on the two Phone Call nodes (16 nodes, includes the guardrail lane) | `workflow/repairo-service-workflow.md` |
 
 ## Values used in these files
 
