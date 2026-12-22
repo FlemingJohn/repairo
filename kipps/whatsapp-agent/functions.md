@@ -41,7 +41,17 @@ Description: Call when the customer wants a technician after guided help did not
 | ticketId | yes | ticketId from report_issue |
 | purchaseDate | no | Purchase date or month and year, when the customer gives it |
 
-Returns: `action` (need_purchase_date, book_free_visit or book_paid_visit), `technicianVisit`, `messageForCustomer`.
+Returns: `action` (need_purchase_date, book_free_visit or book_paid_visit), `technicianVisit` (with the estimate in `quote`), `messageForCustomer`.
+
+### choose_payment_timing → `/payment-choices`
+Description: Call for a paid visit after asking the customer whether they want to pay now or after the repair.
+
+| Attribute | Required | Description |
+|---|---|---|
+| ticketId | yes | ticketId |
+| timing | yes | now or after_repair |
+
+Returns: `timing`, `estimateRupees`, `paymentLinkUrl` (only when timing is now; Razorpay also sends it by SMS), `messageForCustomer`.
 
 ### confirm_visit_booking → `/visit-bookings`
 Description: Call after the customer confirms the visit day and slot.
@@ -82,12 +92,15 @@ Description: Call when the customer would rather show the appliance on live vide
 Returns: `intakeUrl`.
 
 ### submit_technician_report → `/technician-reports`
-Description: Call when a technician sends a job update.
+Description: Call when a technician sends a job update after a visit. Closes the job and, for a paid repair, returns the payment link the technician collects.
 
 | Attribute | Required | Description |
 |---|---|---|
 | ticketId | yes | Ticket ID of the job |
-| voiceNoteText | yes | The technician's update, as text |
+| technicianPhone | yes | The technician's WhatsApp number (the sender) |
+| voiceNoteText | yes | The technician's update, as text: working or not, part replaced, invoice matched or not |
+
+Returns: `accepted` (false with a `reason` when the number is not the assigned technician or the visit is not booked), `ticketStatus` (resolved or escalated), `payment`, `amountToCollectRupees`, `paymentLinkUrl`, `messageForTechnician`.
 
 ## Built-in functions
 
