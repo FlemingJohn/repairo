@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { parseApplianceType } from "../domain/parse-appliance-type.js";
 import { parseGuidedHelpMode } from "../domain/parse-guided-help-mode.js";
+import { parsePaymentTiming } from "../domain/parse-payment-timing.js";
 import { parsePurchaseDate, purchaseDateFormatHint } from "../domain/parse-purchase-date.js";
 import { applianceTypes } from "../types.js";
 
@@ -48,6 +49,15 @@ const purchaseDateText = z.string().transform((text, context) => {
 });
 
 export const optionalPurchaseDate = z.preprocess(treatNotGivenAsMissing, purchaseDateText.optional());
+
+export const paymentTimingText = z.string().transform((text, context) => {
+  const paymentTiming = parsePaymentTiming(text);
+  if (paymentTiming === null) {
+    context.addIssue({ code: z.ZodIssueCode.custom, message: `Unknown payment timing "${text}". Use now or after_repair` });
+    return z.NEVER;
+  }
+  return paymentTiming;
+});
 
 export const guidedHelpModeText = z.string().transform((text, context) => {
   const mode = parseGuidedHelpMode(text);
