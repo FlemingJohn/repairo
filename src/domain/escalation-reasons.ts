@@ -7,6 +7,7 @@ export const escalationReasons = [
   "low_rating",
   "customer_request",
   "not_fixed",
+  "ai_review",
 ] as const;
 
 export type EscalationReason = (typeof escalationReasons)[number];
@@ -18,6 +19,7 @@ export const escalationReasonText: Record<EscalationReason, string> = {
   low_rating: "Customer unhappy after the repair",
   customer_request: "Customer asked to talk to a person",
   not_fixed: "Still not fixed after guided help",
+  ai_review: "AI reply needs review",
 };
 
 export function escalationReasonForAction(action: RepairAction): EscalationReason | null {
