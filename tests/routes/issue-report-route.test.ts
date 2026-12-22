@@ -136,7 +136,7 @@ describe("POST /issue-reports", () => {
     expect(saveContactFields).not.toHaveBeenCalled();
   });
 
-  it("creates a payment link for an out-of-warranty visit", async () => {
+  it("quotes an out-of-warranty visit without creating a payment link yet", async () => {
     vi.mocked(reasonAboutIssue).mockResolvedValue(sensorFault);
     vi.mocked(findTechnicianForAppliance).mockResolvedValue({ id: 1, name: "Karthik", phone: "+910000000099" });
     vi.mocked(findSparePart).mockResolvedValue({
@@ -145,14 +145,12 @@ describe("POST /issue-reports", () => {
       partPriceRupees: 850,
       visitChargeRupees: 399,
     });
-    vi.mocked(createPaymentLink).mockResolvedValue({ paymentLinkId: "plink_1", paymentLinkUrl: "https://rzp.io/test" });
 
     const response = await reportIssue(acNotCooling);
     const body = response.json();
 
     expect(body.action).toBe("book_paid_visit");
     expect(body.technicianVisit.quote.totalRupees).toBe(1249);
-    expect(body.technicianVisit.paymentLinkUrl).toBe("https://rzp.io/test");
-    expect(createPaymentLink).toHaveBeenCalledWith(expect.stringMatching(/^RP-/), "+910000000001", 1249, expect.any(String));
+    expect(createPaymentLink).not.toHaveBeenCalled();
   });
 });
