@@ -23,7 +23,7 @@ Description: Call as soon as you know which appliance and what is wrong. Diagnos
 | purchaseDate | no | Purchase date or month and year, for example 2024-03-15 or March 2024 |
 | mediaUrls | no | Link of the photo or video the customer sent |
 
-Returns: `ticketId`, `action`, `steps`, `markedImageUrl`, `videoHelpUrl`, `technicianVisit` (with `quote` and `paymentLinkUrl`), `messageForCustomer`.
+Returns: `ticketId`, `action`, `steps`, `markedHelpUrl` (a page that shows the customer's photo with one step marked at a time), `videoHelpUrl`, `technicianVisit` (with `quote` and `paymentLinkUrl`), `messageForCustomer`.
 
 ### choose_guided_help → `/guided-help-choices`
 Description: Call when the customer picks how to be guided. The voice call is placed automatically.
