@@ -6,10 +6,10 @@ import { saveContactFields } from "../kipps/save-contact-fields.js";
 import { runTracedStep, type TraceContext } from "../traces/run-traced-step.js";
 import { createVisitPaymentLink } from "../workflows/create-visit-payment-link.js";
 import { priceRepair } from "../workflows/price-repair.js";
-import { paymentTimingText } from "./request-fields.js";
+import { paymentTimingText, ticketIdText } from "./request-fields.js";
 
 const paymentChoiceShape = z.object({
-  ticketId: z.string().min(1),
+  ticketId: ticketIdText,
   timing: paymentTimingText,
 });
 
