@@ -7,9 +7,11 @@ import { environmentVariables } from "../config/environment-variables.js";
 import { findManualSections } from "../database/manual-sections-repository.js";
 import { findServiceTicket } from "../database/service-tickets-repository.js";
 import { findModelSeries } from "../domain/find-model-series.js";
+import { isSafetyRiskSummary } from "../domain/is-safety-risk-summary.js";
 import { runTracedStep, type TraceContext } from "../traces/run-traced-step.js";
 import { buildLiveSessionInstructions } from "../video-help/live-session-instructions.js";
 import { checkVideoHelpLinkToken } from "../video-help/video-help-link.js";
+import { escalateTicket } from "../workflows/escalate-ticket.js";
 import { finishGuidedHelp } from "../workflows/finish-guided-help.js";
 
 const publicFolder = join(process.cwd(), "public");
@@ -86,8 +88,11 @@ export async function videoHelpRoute(server: FastifyInstance): Promise<void> {
     const outcome = videoHelpOutcomeShape.parse(request.body);
     const trace: TraceContext = { ticketId, agentName: "repairo_video_help", toolName: "report_repair_outcome" };
     const ticket = await findServiceTicket(ticketId);
-    const result = await finishGuidedHelp(trace, ticket, outcome.isFixed, `Video help: ${outcome.whatWasSeen}`);
+    const helpSummary = `Video help: ${outcome.whatWasSeen}`;
+    const result = isSafetyRiskSummary(outcome.whatWasSeen)
+      ? await escalateTicket(trace, ticket, "safety_risk", helpSummary)
+      : await finishGuidedHelp(trace, ticket, outcome.isFixed, helpSummary);
 
-    return { ticketId, ...result };
+    return { ticketId, ...result, whatsappNumber: environmentVariables.repairoWhatsappNumber };
   });
 }
