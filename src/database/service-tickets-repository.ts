@@ -1,4 +1,4 @@
-import type { ApplianceType, ServiceTicket, TicketStatus, VisitSlot } from "../types.js";
+import type { ApplianceType, ServiceTicket, TicketStatus, VisitSlot, WarrantyStatus } from "../types.js";
 import { database } from "./database-connection.js";
 
 type ServiceTicketRow = {
@@ -79,6 +79,10 @@ export async function hasSameFaultWithin30Days(
 
 export async function setTicketStatus(ticketId: string, ticketStatus: TicketStatus): Promise<void> {
   await database`update service_tickets set ticket_status = ${ticketStatus} where ticket_id = ${ticketId}`;
+}
+
+export async function recordWarrantyStatus(ticketId: string, warrantyStatus: WarrantyStatus): Promise<void> {
+  await database`update service_tickets set warranty_status = ${warrantyStatus} where ticket_id = ${ticketId}`;
 }
 
 export async function assignTechnician(ticketId: string, technicianId: number): Promise<void> {
