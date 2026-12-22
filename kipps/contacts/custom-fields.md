@@ -27,6 +27,7 @@ Names must match exactly: the Repairo server writes these keys.
 | rating | Number | |
 | escalation_reasons | Text | |
 | payment_status | Single Select | pending, paid |
+| payment_timing | Single Select | now, after_repair |
 | payment_link_url | Text | |
 | quote_total_rupees | Number | |
 | amount_paid_rupees | Number | |
