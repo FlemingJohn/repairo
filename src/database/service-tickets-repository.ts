@@ -1,4 +1,12 @@
-import type { ApplianceType, ServiceTicket, TicketStatus, VisitSlot, WarrantyStatus } from "../types.js";
+import type {
+  ApplianceType,
+  NewServiceTicket,
+  PaymentTiming,
+  ServiceTicket,
+  TicketStatus,
+  VisitSlot,
+  WarrantyStatus,
+} from "../types.js";
 import { database } from "./database-connection.js";
 
 type ServiceTicketRow = {
@@ -13,6 +21,10 @@ type ServiceTicketRow = {
   likely_part: string | null;
   repair_action: ServiceTicket["repairAction"];
   ticket_status: ServiceTicket["ticketStatus"];
+  technician_id: string | null;
+  payment_timing: ServiceTicket["paymentTiming"];
+  payment_status: ServiceTicket["paymentStatus"];
+  payment_link_url: string | null;
   created_at: Date;
 };
 
@@ -29,11 +41,15 @@ function toServiceTicket(row: ServiceTicketRow): ServiceTicket {
     likelyPart: row.likely_part,
     repairAction: row.repair_action,
     ticketStatus: row.ticket_status,
+    technicianId: row.technician_id === null ? null : Number(row.technician_id),
+    paymentTiming: row.payment_timing,
+    paymentStatus: row.payment_status,
+    paymentLinkUrl: row.payment_link_url,
     createdAt: row.created_at,
   };
 }
 
-export async function createServiceTicket(ticket: Omit<ServiceTicket, "createdAt">): Promise<void> {
+export async function createServiceTicket(ticket: NewServiceTicket): Promise<void> {
   await database`
     insert into service_tickets (
       ticket_id, customer_phone, appliance_type, model, error_code, error_code_meaning,
@@ -85,6 +101,10 @@ export async function recordWarrantyStatus(ticketId: string, warrantyStatus: War
   await database`update service_tickets set warranty_status = ${warrantyStatus} where ticket_id = ${ticketId}`;
 }
 
+export async function recordPaymentTiming(ticketId: string, paymentTiming: PaymentTiming): Promise<void> {
+  await database`update service_tickets set payment_timing = ${paymentTiming} where ticket_id = ${ticketId}`;
+}
+
 export async function assignTechnician(ticketId: string, technicianId: number): Promise<void> {
   await database`update service_tickets set technician_id = ${technicianId} where ticket_id = ${ticketId}`;
 }
@@ -116,7 +136,9 @@ export async function recordPaymentLink(ticketId: string, paymentLinkId: string,
 export async function recordPaymentReceived(ticketId: string, amountPaidRupees: number): Promise<void> {
   await database`
     update service_tickets
-    set payment_status = 'paid', amount_paid_rupees = ${amountPaidRupees}, ticket_status = 'payment_received'
+    set payment_status = 'paid',
+      amount_paid_rupees = ${amountPaidRupees},
+      ticket_status = case when ticket_status in ('resolved', 'closed') then ticket_status else 'payment_received' end
     where ticket_id = ${ticketId}
   `;
 }
