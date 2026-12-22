@@ -7,7 +7,7 @@ import { createTicketId } from "../domain/create-ticket-id.js";
 import { customerMessageForAction } from "../domain/customer-messages.js";
 import { decideNextRepairAction } from "../domain/decide-next-repair-action.js";
 import { escalationReasonForAction, escalationReasonText } from "../domain/escalation-reasons.js";
-import { drawMarkedImage } from "../guided-image/draw-marked-image.js";
+import { drawMarkedImage, hasMarkedSpot } from "../guided-image/draw-marked-image.js";
 import { storeMarkedImage } from "../guided-image/marked-image-store.js";
 import { saveContactFields } from "../kipps/save-contact-fields.js";
 import { fetchMedia } from "../media/fetch-media.js";
@@ -116,7 +116,7 @@ export async function handleIssueReport(issueReport: IssueReport, toolName: stri
 
   const firstImage = media.find((item) => item.mimeType.startsWith("image/"));
   const markedImageUrl =
-    action === "guided_repair_call" && reasoning.steps.length > 0 && firstImage !== undefined
+    action === "guided_repair_call" && reasoning.steps.some(hasMarkedSpot) && firstImage !== undefined
       ? await runTracedStep(trace, "draw_marked_image", { steps: reasoning.steps.length }, async () => {
           const png = await drawMarkedImage(Buffer.from(firstImage.base64, "base64"), reasoning.steps);
           const token = storeMarkedImage(png);
