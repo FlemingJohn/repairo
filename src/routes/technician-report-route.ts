@@ -1,20 +1,24 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { readTechnicianReport } from "../ai/read-technician-report.js";
-import { findServiceTicket, recordTicketResolution, setTicketStatus } from "../database/service-tickets-repository.js";
-import { findSparePart, listSparePartChoices } from "../database/spare-parts-repository.js";
-import { addDays, toDateText } from "../domain/dates.js";
-import { saveContactFields } from "../kipps/save-contact-fields.js";
-import { sendWhatsappTemplate } from "../kipps/send-whatsapp-template.js";
+import { findServiceTicket } from "../database/service-tickets-repository.js";
+import { listSparePartChoices } from "../database/spare-parts-repository.js";
+import { findTechnicianById } from "../database/technicians-repository.js";
+import { normalizeIndianPhone } from "../domain/normalize-indian-phone.js";
 import { runTracedStep, type TraceContext } from "../traces/run-traced-step.js";
+import type { TicketStatus } from "../types.js";
+import { closeTechnicianJob } from "../workflows/close-technician-job.js";
+
+const statusesThatCanBeClosed: TicketStatus[] = ["visit_booked", "payment_received"];
 
 const technicianReportShape = z.object({
-  ticketId: z.string(),
-  voiceNoteText: z.string(),
+  ticketId: z.string().min(1),
+  technicianPhone: z.string().min(1),
+  voiceNoteText: z.string().min(1),
 });
 
 export async function technicianReportRoute(server: FastifyInstance): Promise<void> {
-  server.post("/technician-reports", async (request) => {
+  server.post("/technician-reports", async (request, reply) => {
     const reportRequest = technicianReportShape.parse(request.body);
     const trace: TraceContext = {
       ticketId: reportRequest.ticketId,
@@ -23,39 +27,31 @@ export async function technicianReportRoute(server: FastifyInstance): Promise<vo
     };
     const ticket = await findServiceTicket(reportRequest.ticketId);
 
-    const sparePartChoices = await listSparePartChoices(ticket.applianceType);
-    const report = await runTracedStep(trace, "gemini_decision", reportRequest, () =>
-      readTechnicianReport(reportRequest.voiceNoteText, sparePartChoices),
-    );
-
-    if (!report.isProblemSolved) {
-      await setTicketStatus(ticket.ticketId, "escalated");
-      await runTracedStep(trace, "save_kipps_contact", { ticketStatus: "escalated" }, () =>
-        saveContactFields(ticket.customerPhone, {
-          ticket_status: "escalated",
-          escalation_reasons: "technician_could_not_fix",
-          work_done: reportRequest.voiceNoteText,
-        }),
-      );
-      return { ticketId: ticket.ticketId, ticketStatus: "escalated", report };
+    if (!statusesThatCanBeClosed.includes(ticket.ticketStatus)) {
+      return reply.status(409).send({
+        accepted: false,
+        reason: `Ticket ${ticket.ticketId} is ${ticket.ticketStatus}. A job update is accepted only after the visit is booked.`,
+      });
     }
 
-    await runTracedStep(trace, "resolve_ticket", report, () => recordTicketResolution(ticket.ticketId, report.partUsed));
-    await runTracedStep(trace, "save_kipps_contact", { ticketStatus: "resolved" }, () =>
-      saveContactFields(ticket.customerPhone, {
-        ticket_status: "resolved",
-        work_done: reportRequest.voiceNoteText,
-        part_used: report.partUsed,
-        needs_check_at_next_service: report.needsCheckAtNextService,
-        follow_up_date: toDateText(addDays(new Date(), 1)),
-      }),
-    );
+    if (ticket.technicianId === null) {
+      return reply.status(409).send({ accepted: false, reason: `No technician is assigned to ticket ${ticket.ticketId}.` });
+    }
+    const assignedTechnician = await findTechnicianById(ticket.technicianId);
+    const senderPhone = normalizeIndianPhone(reportRequest.technicianPhone);
+    if (normalizeIndianPhone(assignedTechnician.phone) !== senderPhone) {
+      return reply.status(403).send({
+        accepted: false,
+        reason: `This number is not the technician assigned to ticket ${ticket.ticketId}.`,
+      });
+    }
 
-    const partUsed = await findSparePart(ticket.applianceType, report.partUsed);
-    await runTracedStep(trace, "send_repair_completed_template", { partUsed: partUsed.partName }, () =>
-      sendWhatsappTemplate(ticket.customerPhone, "repair_completed", [ticket.ticketId, partUsed.partName]),
+    const sparePartChoices = await listSparePartChoices(ticket.applianceType);
+    const report = await runTracedStep(trace, "read_technician_report", { voiceNoteText: reportRequest.voiceNoteText }, () =>
+      readTechnicianReport(reportRequest.voiceNoteText, sparePartChoices),
     );
+    const result = await closeTechnicianJob(trace, ticket, report, reportRequest.voiceNoteText);
 
-    return { ticketId: ticket.ticketId, ticketStatus: "resolved", report };
+    return { accepted: true, ticketId: ticket.ticketId, report, ...result };
   });
 }
