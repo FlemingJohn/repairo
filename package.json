@@ -17,7 +17,7 @@
     "build:n8n-workflow": "node --import tsx scripts/build-n8n-workflow.ts self-hosted",
     "build:n8n-cloud-workflow": "node --env-file=.env --import tsx scripts/build-n8n-workflow.ts cloud",
     "video-help:test-link": "node --env-file=.env --import tsx scripts/create-video-help-test-link.ts",
-    "setup:kipps-contact-save-campaign": "node --env-file=.env --import tsx scripts/create-kipps-contact-save-campaign.ts"
+    "setup:kipps-service-workflow": "node --env-file=.env --import tsx scripts/create-kipps-service-workflow.ts"
   },
   "dependencies": {
     "@google/genai": "^3.9.0",
