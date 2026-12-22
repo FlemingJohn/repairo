@@ -8,7 +8,8 @@ Names must match exactly: the Repairo server writes these keys.
 | role | Single Select | customer, technician |
 | language | Single Select | tamil_english, hindi_english, english, tamil, hindi |
 | ticket_id | Text | |
-| ticket_status | Single Select | urgent_safety_escalation, repeat_fault_escalation, human_review, guided_repair_call, guided_call_started, book_free_visit, book_paid_visit, payment_received, visit_booked, resolved, escalated |
+| ticket_status | Single Select | urgent_safety_escalation, repeat_fault_escalation, human_review, guided_repair_call, guided_text, guided_marked_photo, guided_video, guided_call_started, guided_not_fixed, book_free_visit, book_paid_visit, payment_received, visit_booked, resolved, closed, escalated |
+| guided_help_mode | Single Select | text, marked_photo, video, call |
 | appliance_type | Single Select | air_conditioner, refrigerator, washing_machine, television, inverter |
 | model | Text | |
 | error_code | Text | |
