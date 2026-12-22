@@ -49,7 +49,7 @@ export async function feedbackRoute(server: FastifyInstance): Promise<void> {
       saveContactFields(ticket.customerPhone, {
         rating: feedback.rating,
         is_working: feedback.isWorking,
-        ticket_status: shouldEscalate ? "escalated" : "resolved",
+        ticket_status: shouldEscalate ? "escalated" : "closed",
         escalation_reasons: reasons.join(", "),
       }),
     );
