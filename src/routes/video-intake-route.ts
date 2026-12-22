@@ -5,21 +5,22 @@ import { z } from "zod";
 import { createLiveSessionToken, intakeSessionTools, liveSessionModel } from "../ai/create-live-session-token.js";
 import { environmentVariables } from "../config/environment-variables.js";
 import { runTracedStep, type TraceContext } from "../traces/run-traced-step.js";
-import { applianceTypes, type IssueReport } from "../types.js";
+import type { IssueReport } from "../types.js";
 import { buildIntakeSessionInstructions } from "../video-help/intake-session-instructions.js";
 import { checkVideoIntakeToken } from "../video-help/video-intake-link.js";
 import { handleIssueReport } from "../workflows/handle-issue-report.js";
+import { applianceTypeText, optionalPurchaseDate, optionalText } from "./request-fields.js";
 
 const videoHelpPageHtml = readFileSync(join(process.cwd(), "public", "video-help.html"), "utf8");
 
 const linkParametersShape = z.object({ token: z.string() });
 
 const submitShape = z.object({
-  applianceType: z.enum(applianceTypes),
+  applianceType: applianceTypeText,
   problemDescription: z.string().min(1),
-  errorCode: z.string().optional(),
-  applianceModel: z.string().optional(),
-  purchaseDate: z.string().date().optional(),
+  errorCode: optionalText,
+  applianceModel: optionalText,
+  purchaseDate: optionalPurchaseDate,
 });
 
 function customerPhoneFromToken(token: string): string | null {
