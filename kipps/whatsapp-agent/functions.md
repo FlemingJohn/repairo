@@ -1,75 +1,105 @@
 # Repairo Service Agent: functions
 
-Kipps → WhatsApp AI Agent → Functions → Add Function.
+Kipps → WhatsApp AI Agent → Functions.
 
 ## API Functions
 
 Every API Function uses:
 - Method: `POST`
+- URL base: `https://repairo-server-478063929006.asia-southeast1.run.app`
 - Header: `x-repairo-api-key: <REPAIRO_API_KEY>`
 
-### report_issue
-| Setting | Value |
-|---|---|
-| Description | Call after the customer confirms the appliance, model, error code, problem and purchase date |
-| URL | `<N8N_URL>/webhook/repairo/report-issue` |
+### report_issue → `/issue-reports`
+Description: Call as soon as you know which appliance and what is wrong. Diagnoses the problem and creates a ticket.
 
-| Payload field | Type | Description |
+| Attribute | Required | Description |
 |---|---|---|
-| customerPhone | string | Required. Customer's WhatsApp number with country code |
-| applianceType | string | Required. One of: air_conditioner, refrigerator, washing_machine, television, inverter |
-| problemDescription | string | Required. The problem in the customer's own words |
-| applianceModel | string | Optional. Model from the photo or the customer |
-| errorCode | string | Optional. Code on the display (leave out if none) |
-| errorCodeMeaning | string | Optional. Meaning from the Knowledge Base |
-| purchaseDate | string | Optional. From the invoice, YYYY-MM-DD. Only needed to book a technician visit |
-| mediaUrls | string | Optional. URL of the appliance photo or video the customer sent |
+| customerPhone | yes | The customer's WhatsApp number |
+| applianceType | yes | AC, fridge, washing machine, TV or inverter |
+| problemDescription | yes | The problem in the customer's own words |
+| applianceModel | no | Model from the photo or the customer |
+| errorCode | no | Code or letters on the screen |
+| errorCodeMeaning | no | Meaning of the code from the Knowledge Base |
+| purchaseDate | no | Purchase date or month and year, for example 2024-03-15 or March 2024 |
+| mediaUrls | no | Link of the photo or video the customer sent |
 
-Returns: `ticketId`, `action`, `outcome`, `steps` (repair steps with an instruction per step, for a fixable fault), `videoHelpUrl` (live video help), `markedImageUrl` (the customer's photo with the fix marked, when a photo was sent), `warrantyStatus`, `isRepeatFault`, `technicianVisit` (with `quote` and `paymentLinkUrl` for paid visits), `messageForCustomer`.
+Returns: `ticketId`, `action`, `steps`, `markedImageUrl`, `videoHelpUrl`, `technicianVisit` (with `quote` and `paymentLinkUrl`), `messageForCustomer`.
 
-### start_video_intake
-| Setting | Value |
-|---|---|
-| Description | Call when the customer prefers to show the appliance on a live video instead of typing the details |
-| URL | `<server>/video-intakes` |
+### choose_guided_help → `/guided-help-choices`
+Description: Call when the customer picks how to be guided. The voice call is placed automatically.
 
-| Payload field | Type | Description |
+| Attribute | Required | Description |
 |---|---|---|
-| customerPhone | string | Customer's WhatsApp number with country code |
+| ticketId | yes | ticketId from report_issue |
+| mode | yes | text, marked_photo, video or call |
 
-Returns: `intakeUrl` — send this link to the customer; they show the appliance on video and the details are gathered automatically.
+### request_technician_visit → `/technician-visit-requests`
+Description: Call when the customer wants a technician after guided help did not fix it.
 
-### start_guided_repair_call
-| Setting | Value |
-|---|---|
-| Description | Call when the customer agrees to a phone call to fix the problem together |
-| URL | `<N8N_URL>/webhook/repairo/start-guided-repair-call` |
-
-| Payload field | Type | Description |
+| Attribute | Required | Description |
 |---|---|---|
-| ticketId | string | ticketId returned by report_issue |
+| ticketId | yes | ticketId from report_issue |
+| purchaseDate | no | Purchase date or month and year, when the customer gives it |
 
-Returns: `callStarted`, `ticketId`.
+Returns: `action` (need_purchase_date, book_free_visit or book_paid_visit), `technicianVisit`, `messageForCustomer`.
 
-### submit_technician_report
-| Setting | Value |
-|---|---|
-| Description | Call when a technician sends a job update |
-| URL | `<N8N_URL>/webhook/repairo/technician-report` |
+### confirm_visit_booking → `/visit-bookings`
+Description: Call after the customer confirms the visit day and slot.
 
-| Payload field | Type | Description |
+| Attribute | Required | Description |
 |---|---|---|
-| ticketId | string | Ticket ID of the job |
-| voiceNoteText | string | The technician's update, as text |
+| ticketId | yes | ticketId |
+| visitDate | yes | YYYY-MM-DD, from tomorrow onwards |
+| visitSlot | yes | morning, afternoon or evening |
+| visitNote | no | Anything the technician should know |
 
-Returns: `ticketStatus` (resolved or escalated), `report`.
+### submit_rating → `/feedback`
+Description: Call when the customer gives a rating from 1 to 5.
+
+| Attribute | Required | Description |
+|---|---|---|
+| ticketId | yes | ticketId |
+| rating | yes | 1 to 5 |
+| isWorking | yes | true if the appliance works now |
+| comment | no | What the customer said |
+
+### alert_service_manager → `/service-manager-alerts`
+Description: Call when the customer asks for a person, or it is still not fixed and they do not want a visit. The chat stays with you.
+
+| Attribute | Required | Description |
+|---|---|---|
+| customerPhone | yes | The customer's WhatsApp number |
+| ticketId | no | ticketId, if there is one |
+| reason | yes | customer_request, not_fixed or human_review |
+
+### start_video_intake → `/video-intakes`
+Description: Call when the customer would rather show the appliance on live video than type.
+
+| Attribute | Required | Description |
+|---|---|---|
+| customerPhone | yes | The customer's WhatsApp number |
+
+Returns: `intakeUrl`.
+
+### submit_technician_report → `/technician-reports`
+Description: Call when a technician sends a job update.
+
+| Attribute | Required | Description |
+|---|---|---|
+| ticketId | yes | Ticket ID of the job |
+| voiceNoteText | yes | The technician's update, as text |
 
 ## Built-in functions
 
 | Function name | Kipps type | Setting |
 |---|---|---|
 | find_customer | Find Contact by Field | Field: phone_number |
-| tag_customer | Tag Contact | Tags: in_warranty, out_of_warranty, guided_call_done, repeat_fault, safety_risk, escalated |
-| open_booking_form | Jump to Flow | Flow: Repairo Booking Flow |
-| open_rating_form | Jump to Flow | Flow: Repairo Rating Flow |
-| hand_to_service_manager | Assign to Human Agent | Assignment: Specific Person (service manager) |
+| tag_safety_risk | Tag Contact | Tag: safety_risk |
+| tag_repeat_fault | Tag Contact | Tag: repeat_fault |
+
+## Remove these
+
+| Function | Why |
+|---|---|
+| hand_to_service_manager (Assign to Human Agent) | It switches the chat to manual and the AI stops replying. `alert_service_manager` replaces it. |
+| start_guided_repair_call | Replaced by `choose_guided_help` with mode `call`. Its old URL no longer exists. |
