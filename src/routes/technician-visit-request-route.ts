@@ -3,10 +3,10 @@ import { z } from "zod";
 import { findServiceTicket } from "../database/service-tickets-repository.js";
 import type { TraceContext } from "../traces/run-traced-step.js";
 import { requestTechnicianVisit } from "../workflows/request-technician-visit.js";
-import { optionalPurchaseDate } from "./request-fields.js";
+import { optionalPurchaseDate, ticketIdText } from "./request-fields.js";
 
 const technicianVisitRequestShape = z.object({
-  ticketId: z.string().min(1),
+  ticketId: ticketIdText,
   purchaseDate: optionalPurchaseDate,
 });
 
