@@ -38,6 +38,7 @@ const page = {
   endButton: document.getElementById("end-button"),
   resultPanel: document.getElementById("result-panel"),
   resultText: document.getElementById("result-text"),
+  whatsappLink: document.getElementById("whatsapp-link"),
   intakePanel: document.getElementById("intake-panel"),
   intakeRows: document.getElementById("intake-rows"),
   intakeSubmit: document.getElementById("intake-submit"),
@@ -362,7 +363,8 @@ async function handleToolCall(toolCall) {
   help.liveSession.sendToolResponse({ functionResponses });
 
   if (outcome !== null) {
-    await finishHelp(outcome.isFixed, outcome.whatWasSeen, closeDelayAfterOutcomeMs);
+    const customerReply = outcome.isFixed ? "Video help fixed it" : "Video help did not fix it";
+    await finishHelp(outcome.isFixed, outcome.whatWasSeen, closeDelayAfterOutcomeMs, customerReply);
   }
   if (submitIntakeRequested) {
     await submitIntake();
@@ -471,17 +473,24 @@ function showResult(text) {
   setStatus("Finished");
 }
 
+const safetyRiskReply = "Video help found a safety issue";
+
 function resultMessageFor(ticketStatus) {
   if (ticketStatus === "resolved") {
-    return "Great, your appliance is working again. A summary is on its way to WhatsApp.";
+    return "Great, your appliance is working again. Tap Back to WhatsApp to finish.";
   }
-  if (ticketStatus === "urgent_safety_escalation") {
-    return "Please keep the power switched off. Our team will contact you right away.";
+  if (ticketStatus === "escalated") {
+    return "Please keep the power switched off. Our service expert will call you right away.";
   }
-  return "A technician visit is being arranged with the right part. The details will come on WhatsApp.";
+  return "Tap Back to WhatsApp to try another way or book a technician.";
 }
 
-async function finishHelp(isFixed, whatWasSeen, delayBeforeClosingMs) {
+function showWhatsappLink(whatsappNumber, reply) {
+  page.whatsappLink.href = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(reply)}`;
+  page.whatsappLink.classList.remove("hidden");
+}
+
+async function finishHelp(isFixed, whatWasSeen, delayBeforeClosingMs, customerReply) {
   if (help.isFinished) {
     return;
   }
@@ -500,6 +509,7 @@ async function finishHelp(isFixed, whatWasSeen, delayBeforeClosingMs) {
     }
     const result = await response.json();
     resultText = resultMessageFor(result.ticketStatus);
+    showWhatsappLink(result.whatsappNumber, result.ticketStatus === "escalated" ? safetyRiskReply : customerReply);
   } catch {
     resultText = "We could not save the result here. Our team will contact you on WhatsApp.";
   }
@@ -509,7 +519,7 @@ async function finishHelp(isFixed, whatWasSeen, delayBeforeClosingMs) {
 
 function remindToWrapUp() {
   help.liveSession?.sendClientContent({
-    turns: [{ role: "user", parts: [{ text: `(${maximumHelpMinutes} minutes have passed. Tell the customer a technician will help, then call report_repair_outcome with is_fixed false.)` }] }],
+    turns: [{ role: "user", parts: [{ text: `(${maximumHelpMinutes} minutes have passed. Tell the customer they can tap Back to WhatsApp to try another way or book a technician, then call report_repair_outcome with is_fixed false.)` }] }],
     turnComplete: true,
   });
 }
@@ -566,11 +576,11 @@ page.muteButton.addEventListener("click", () => {
 });
 
 page.humanButton.addEventListener("click", () => {
-  finishHelp(false, "Customer asked to talk to a person during video help", 0);
+  finishHelp(false, "Customer asked to talk to a person during video help", 0, "I want to talk to a person");
 });
 
 page.endButton.addEventListener("click", () => {
-  finishHelp(false, "Customer ended video help before the problem was fixed", 0);
+  finishHelp(false, "Customer ended video help before the problem was fixed", 0, "Video help did not fix it");
 });
 
 window.addEventListener("resize", drawHighlight);
