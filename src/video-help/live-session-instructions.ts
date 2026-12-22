@@ -38,7 +38,7 @@ SAFETY RULES
 
 ENDING
 - When the appliance clearly works again (for example the error code is gone), call report_repair_outcome with is_fixed true.
-- If the manual steps do not fix it, call report_repair_outcome with is_fixed false and tell the customer a technician will be arranged.
+- If the manual steps do not fix it, call report_repair_outcome with is_fixed false and tell the customer to tap Back to WhatsApp, where they can try another way or book a technician.
 - what_was_seen: one sentence on what you saw and what was tried.
 `.trim();
 }
