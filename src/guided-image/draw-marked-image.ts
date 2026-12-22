@@ -65,25 +65,63 @@ export function hasMarkedSpot(step: RepairStep): boolean {
   return step.point !== null || step.box !== null;
 }
 
-export async function drawMarkedImage(photo: Buffer, steps: RepairStep[]): Promise<Buffer> {
-  const image = sharp(photo).rotate();
-  const metadata = await image.metadata();
-  const width = metadata.width ?? 1000;
-  const height = metadata.height ?? 1000;
+export type NumberedStep = { step: RepairStep; number: number };
+
+const dimOpacity = 0.5;
+
+function spotlightHole(step: RepairStep, dimensions: Dimensions): string {
+  const padding = dimensions.badgeRadius;
+  if (step.point !== null) {
+    const [y, x] = step.point;
+    const radius = dimensions.badgeRadius * 3;
+    return `<circle cx="${(x / 1000) * dimensions.width}" cy="${(y / 1000) * dimensions.height}" r="${radius}" fill="black"/>`;
+  }
+  if (step.box !== null) {
+    const [ymin, xmin, ymax, xmax] = step.box;
+    const x = (xmin / 1000) * dimensions.width - padding;
+    const y = (ymin / 1000) * dimensions.height - padding;
+    const boxWidth = ((xmax - xmin) / 1000) * dimensions.width + padding * 2;
+    const boxHeight = ((ymax - ymin) / 1000) * dimensions.height + padding * 2;
+    return `<rect x="${x}" y="${y}" width="${boxWidth}" height="${boxHeight}" rx="${padding}" fill="black"/>`;
+  }
+  return "";
+}
+
+const largestPhotoWidth = 1280;
+const photoQuality = 82;
+
+export async function shrinkPhoto(photo: Buffer): Promise<Buffer> {
+  return sharp(photo).rotate().resize({ width: largestPhotoWidth, withoutEnlargement: true }).jpeg({ quality: photoQuality }).toBuffer();
+}
+
+async function readPhotoSize(photoJpeg: Buffer): Promise<{ width: number; height: number }> {
+  const metadata = await sharp(photoJpeg).metadata();
+  if (metadata.width === undefined || metadata.height === undefined) {
+    throw new Error("The stored photo has no size");
+  }
+  return { width: metadata.width, height: metadata.height };
+}
+
+export async function drawStepsOnPhoto(photoJpeg: Buffer, numberedSteps: NumberedStep[]): Promise<Buffer> {
+  const { width, height } = await readPhotoSize(photoJpeg);
   const dimensions: Dimensions = {
     width,
     height,
-    strokeWidth: Math.max(4, Math.round(width / 260)),
-    badgeRadius: Math.max(14, Math.round(width / 55)),
-    fontSize: Math.round(Math.max(14, Math.round(width / 55)) * 1.2),
+    strokeWidth: Math.max(6, Math.round(width / 140)),
+    badgeRadius: Math.max(18, Math.round(width / 38)),
+    fontSize: Math.round(Math.max(18, Math.round(width / 38)) * 1.2),
   };
 
-  const shapes = steps.map((step, index) => stepShape(step, index, dimensions)).join("");
+  const shapes = numberedSteps.map((numbered) => stepShape(numbered.step, numbered.number - 1, dimensions)).join("");
+  const spotlightHoles = numberedSteps.map((numbered) => spotlightHole(numbered.step, dimensions)).join("");
+  const spotlight = spotlightHoles.length === 0
+    ? ""
+    : `<defs><mask id="spotlight"><rect width="${width}" height="${height}" fill="white"/>${spotlightHoles}</mask></defs>` +
+      `<rect width="${width}" height="${height}" fill="#000000" opacity="${dimOpacity}" mask="url(#spotlight)"/>`;
+  const overlay = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">${spotlight}${shapes}</svg>`;
 
-  const overlay = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">${shapes}</svg>`;
-
-  return image
+  return sharp(photoJpeg)
     .composite([{ input: Buffer.from(overlay), top: 0, left: 0 }])
-    .png()
+    .jpeg({ quality: photoQuality })
     .toBuffer();
 }
