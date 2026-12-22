@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Repairo photo help</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<meta name="robots" content="noindex">
+<meta property="og:title" content="Your photo with the fix marked">
+<meta property="og:description" content="Repairo shows you each step on your own photo, one step at a time.">
+<meta property="og:url" content="{{PAGE_URL}}">
+<meta property="og:image" content="{{PREVIEW_IMAGE_URL}}">
+<meta property="og:type" content="website">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: #101a17; color: #f2f5f3; }
+  main { max-width: 640px; margin: 0 auto; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
+  header { padding: 14px 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  header h1 { margin: 0; font-size: 1.05rem; font-weight: 600; }
+  .progress-text { font-size: 0.85rem; color: #a9b8b2; white-space: nowrap; }
+  .progress { display: flex; gap: 6px; padding: 0 20px 12px; }
+  .progress span { flex: 1; height: 4px; border-radius: 999px; background: #24352f; }
+  .progress span.reached { background: #2fbf71; }
+  .hidden { display: none !important; }
+  .photo { margin: 0; background: #000000; display: flex; justify-content: center; }
+  .photo img { width: 100%; max-height: 52vh; max-height: 52dvh; object-fit: contain; display: block; }
+  .caption { padding: 18px 20px 8px; display: flex; flex-direction: column; gap: 6px; }
+  .step-number { font-size: 0.8rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #ffb020; }
+  .caption h2 { margin: 0; font-size: 1.2rem; font-weight: 600; }
+  .caption p { margin: 0; font-size: 1.05rem; line-height: 1.5; color: #d3e2dc; }
+  .not-in-photo { font-size: 0.92rem !important; color: #a9b8b2 !important; }
+  .controls { display: flex; gap: 10px; padding: 12px 20px 24px; margin-top: auto; }
+  button, .link-button { font: inherit; border: 0; border-radius: 999px; padding: 14px 20px; min-height: 50px; cursor: pointer; text-align: center; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
+  .controls button { flex: 1; }
+  .primary { background: #2f7d68; color: #ffffff; font-weight: 600; }
+  .secondary { background: #24352f; color: #f2f5f3; font-weight: 500; }
+  .panel { padding: 28px 20px; display: flex; flex-direction: column; gap: 14px; }
+  .panel h2 { margin: 0; font-size: 1.3rem; font-weight: 600; }
+  .panel p { margin: 0; line-height: 1.5; color: #d3e2dc; }
+  .text-button { background: none; color: #a9b8b2; text-decoration: underline; min-height: 44px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Repairo photo help</h1>
+    <span class="progress-text" id="progress-text"></span>
+  </header>
+  <div class="progress" id="progress-bar"></div>
+
+  <section id="step-panel" class="hidden">
+    <figure class="photo"><img id="step-photo" alt="Your photo with this step marked"></figure>
+    <div class="caption">
+      <div class="step-number" id="step-number"></div>
+      <h2 id="step-label"></h2>
+      <p id="step-instruction"></p>
+      <p class="not-in-photo hidden" id="not-in-photo">This part is not in your photo, so it is not marked.</p>
+    </div>
+    <div class="controls">
+      <button class="secondary" id="back-button">Back</button>
+      <button class="primary" id="next-button">Done, next step</button>
+    </div>
+  </section>
+
+  <section id="done-panel" class="panel hidden">
+    <h2>Did it work?</h2>
+    <p>Tell us in WhatsApp so we can close your request, or try another way to fix it.</p>
+    <a class="primary link-button" id="fixed-link">Yes, it is fixed</a>
+    <a class="secondary link-button" id="not-fixed-link">No, still not working</a>
+    <button class="text-button" id="restart-button">See the steps again</button>
+  </section>
+
+  <section id="error-panel" class="panel hidden">
+    <h2>Something went wrong</h2>
+    <p id="error-text"></p>
+  </section>
+</main>
+<script src="/marked-help-assets/marked-help.js"></script>
+</body>
+</html>
