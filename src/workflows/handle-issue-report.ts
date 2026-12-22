@@ -7,6 +7,7 @@ import { listSparePartChoices } from "../database/spare-parts-repository.js";
 import { checkWarrantyStatus } from "../domain/check-warranty-status.js";
 import { createTicketId } from "../domain/create-ticket-id.js";
 import { customerMessageForAction } from "../domain/customer-messages.js";
+import { expertCallbackText } from "../domain/calling-hours.js";
 import { decideNextRepairAction } from "../domain/decide-next-repair-action.js";
 import { escalationReasonForAction, escalationReasonText } from "../domain/escalation-reasons.js";
 import { hasMarkedSpot, shrinkPhoto } from "../guided-image/draw-marked-image.js";
@@ -136,6 +137,7 @@ export async function handleIssueReport(issueReport: IssueReport, toolName: stri
     technicianVisit,
     videoHelpUrl,
     markedHelpUrl,
+    expertCallbackText: expertCallbackText(new Date()),
     messageForCustomer: customerMessageForAction[action],
   };
 }
