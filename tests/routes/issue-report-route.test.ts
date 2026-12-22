@@ -69,6 +69,49 @@ describe("POST /issue-reports", () => {
 
     expect(response.json().action).toBe("urgent_safety_escalation");
     expect(createServiceTicket).toHaveBeenCalledWith(expect.objectContaining({ repairAction: "urgent_safety_escalation" }));
+    expect(saveContactFields).toHaveBeenCalledWith(
+      "+910000000001",
+      expect.objectContaining({ ticket_status: "escalated", escalation_reasons: "Safety risk reported" }),
+    );
+  });
+
+  it("accepts what the WhatsApp agent really sends: loose appliance names and blank fields", async () => {
+    vi.mocked(reasonAboutIssue).mockResolvedValue({ outcome: "fixable_now", likelyPart: null, steps: [], reason: "remote batteries" });
+
+    const response = await reportIssue({
+      customerPhone: "9677100001",
+      applianceType: "AC",
+      applianceModel: "",
+      errorCode: "none",
+      errorCodeMeaning: "",
+      problemDescription: "Remote display is blank",
+      purchaseDate: "",
+      mediaUrls: "",
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json().action).toBe("guided_repair_call");
+    expect(reasonAboutIssue).toHaveBeenCalledWith(
+      expect.objectContaining({ applianceType: "air_conditioner", purchaseDate: null, errorCode: "none", mediaUrls: [] }),
+      expect.anything(),
+      expect.anything(),
+    );
+  });
+
+  it("reads a purchase month and year as the first of that month", async () => {
+    vi.mocked(reasonAboutIssue).mockResolvedValue({ outcome: "fixable_now", likelyPart: null, steps: [], reason: "dirty filter" });
+
+    await reportIssue({ ...acNotCooling, purchaseDate: "March 2024" });
+
+    expect(reasonAboutIssue).toHaveBeenCalledWith(expect.objectContaining({ purchaseDate: "2024-03-01" }), expect.anything(), expect.anything());
+  });
+
+  it("explains a purchase date it cannot read instead of failing silently", async () => {
+    const response = await reportIssue({ ...acNotCooling, purchaseDate: "long time back" });
+
+    expect(response.statusCode).toBe(400);
+    expect(JSON.stringify(response.json().details)).toContain("March 2024");
+    expect(reasonAboutIssue).not.toHaveBeenCalled();
   });
 
   it("offers a guided repair call when the customer can fix it", async () => {
