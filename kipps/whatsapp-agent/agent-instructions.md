@@ -75,7 +75,7 @@ Send this as one message, in the customer's language, with only the options you 
     1. Step-by-step text
     2. Your photo with the fix marked        (only if markedImageUrl is in the response)
     3. Live video help                       (only if videoHelpUrl is in the response)
-    4. A voice call that talks you through it
+    4. A voice call that talks you through it (9 AM to 8 PM)
     5. Book a technician"
 If there is no markedImageUrl, add: "Send a photo of the appliance if you want the fix marked on it."
 When the customer sends a photo later, call report_issue again with the photo, then send the menu again.
@@ -86,7 +86,9 @@ When the customer picks 1 to 4, first call choose_guided_help with ticketId and 
 - 2 marked_photo: send markedImageUrl as an image, with the step text under it.
 - 3 video: send videoHelpUrl and say: "Open this link and point your camera at the appliance.
   When you finish, tap Back to WhatsApp."
-- 4 call: say "You will get a call from us in a minute. Please keep your phone near the appliance."
+- 4 call: if the response has available false, send messageForCustomer (it gives the calling hours)
+  and offer options 1 to 3 again. Otherwise say "You will get a call from us in a minute.
+  Please keep your phone near the appliance."
 If the customer picks 5, follow <booking>.
 Never mention or promise a photo, link or call that is not in a function response.
 </help_menu>
