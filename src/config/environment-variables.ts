@@ -14,5 +14,5 @@ export const environmentVariables = {
   razorpayKeyId: readRequiredEnvironmentVariable("RAZORPAY_KEY_ID"),
   razorpayKeySecret: readRequiredEnvironmentVariable("RAZORPAY_KEY_SECRET"),
   razorpayWebhookSecret: readRequiredEnvironmentVariable("RAZORPAY_WEBHOOK_SECRET"),
-  serviceManagerPhone: readRequiredEnvironmentVariable("SERVICE_MANAGER_PHONE"),
+  repairoWhatsappNumber: readRequiredEnvironmentVariable("REPAIRO_WHATSAPP_NUMBER"),
 };
