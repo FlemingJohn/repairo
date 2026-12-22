@@ -5,9 +5,10 @@ import { isSafetyRiskSummary } from "../domain/is-safety-risk-summary.js";
 import type { TraceContext } from "../traces/run-traced-step.js";
 import { escalateTicket } from "../workflows/escalate-ticket.js";
 import { finishGuidedHelp } from "../workflows/finish-guided-help.js";
+import { ticketIdText } from "./request-fields.js";
 
 const guidedCallOutcomeShape = z.object({
-  ticketId: z.string(),
+  ticketId: ticketIdText,
   isFixed: z.boolean(),
   callSummary: z.string(),
 });
