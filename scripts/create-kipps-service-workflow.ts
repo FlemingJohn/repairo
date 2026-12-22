@@ -51,8 +51,8 @@ const serviceManagerPhone = readRequiredEnvironmentVariable("SERVICE_MANAGER_PHO
 const repairoPublicUrl = readRequiredEnvironmentVariable("REPAIRO_PUBLIC_URL");
 const repairoApiKey = readRequiredEnvironmentVariable("REPAIRO_API_KEY");
 
-const column = { trigger: 0, decide: 460, act: 920, retry: 1380, last: 1840 };
-const row = { escalated: 0, voiceCall: 360, voiceAudit: 700, payment: 1000, visit: 1340, resolved: 1680, guardrail: 2160 };
+const column = { trigger: 0, decide: 480, act: 960, retry: 1440, last: 1920 };
+const row = { voiceCall: 0, voiceAudit: 400, payment: 720, visit: 1080, resolved: 1440, escalated: 1800, guardrail: 2320 };
 
 const requestHeaders = { Authorization: `Api-Key ${kippsApiKey}`, "Content-Type": "application/json" };
 
@@ -100,7 +100,7 @@ function triggerNode(campaign: Campaign): WorkflowNode {
   return {
     id: triggerNodeId,
     type: "apiTriggerNode",
-    position: { x: column.trigger, y: row.escalated },
+    position: { x: column.trigger, y: row.voiceCall },
     data: {
       label: "Repairo server: ticket event",
       customName: "Repairo server: ticket event",
@@ -289,9 +289,7 @@ function buildWorkflow(campaign: Campaign, templates: Map<string, WhatsappTempla
   ];
 
   const edges: WorkflowEdge[] = [
-    edge(triggerNodeId, "router_escalated"),
-    edge("router_escalated", "notify_manager", "true"),
-    edge("router_escalated", "router_call", "false"),
+    edge(triggerNodeId, "router_call"),
     edge("router_call", "call_customer", "true"),
     edge("router_call", "router_payment", "false"),
     edge("call_customer", "call_retry", "no answer"),
@@ -304,6 +302,8 @@ function buildWorkflow(campaign: Campaign, templates: Map<string, WhatsappTempla
     edge("router_visit", "send_visit_reminder", "true"),
     edge("router_visit", "router_resolved", "false"),
     edge("router_resolved", "send_feedback_request", "true"),
+    edge("router_resolved", "router_escalated", "false"),
+    edge("router_escalated", "notify_manager", "true"),
     edge("chat_ended", "audit_whatsapp_chat"),
   ];
 
