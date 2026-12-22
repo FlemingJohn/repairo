@@ -51,6 +51,16 @@ describe("POST /service-manager-alerts", () => {
     );
   });
 
+  it("rejects a name in place of the phone or the ticket ID, with a reason the agent can fix", async () => {
+    const response = await alertManager({ customerPhone: "Fleming", ticketId: "Fleming", reason: "customer_request" });
+    const details = JSON.stringify(response.json().details);
+
+    expect(response.statusCode).toBe(400);
+    expect(details).toContain("WhatsApp number with country code");
+    expect(details).toContain("ticket ID like RP-");
+    expect(saveContactFields).not.toHaveBeenCalled();
+  });
+
   it("rejects an unknown reason", async () => {
     const response = await alertManager({ customerPhone: "+919600000001", ticketId: "RP-7", reason: "bored" });
 
