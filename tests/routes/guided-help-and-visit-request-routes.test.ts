@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FastifyInstance } from "fastify";
 import { findServiceTicket, recordWarrantyStatus, setTicketStatus } from "../../src/database/service-tickets-repository.js";
 import { findSparePart } from "../../src/database/spare-parts-repository.js";
@@ -56,16 +56,44 @@ function post(url: string, body: object) {
 }
 
 describe("POST /guided-help-choices", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it("records the chosen mode so the Kipps workflow can act on it", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-22T06:00:00Z"));
+
     const response = await post("/guided-help-choices", { ticketId: "RP-9", mode: "voice call" });
 
-    expect(response.json()).toEqual({ ticketId: "RP-9", mode: "call", ticketStatus: "guided_call_started" });
+    expect(response.json()).toEqual({ ticketId: "RP-9", mode: "call", available: true, ticketStatus: "guided_call_started" });
     expect(setTicketStatus).toHaveBeenCalledWith("RP-9", "guided_call_started");
     expect(saveContactFields).toHaveBeenCalledWith("+919600000001", {
       ticket_id: "RP-9",
       ticket_status: "guided_call_started",
       guided_help_mode: "call",
     });
+  });
+
+  it("does not start a voice call outside calling hours and says when calls are available", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-22T16:00:00Z"));
+
+    const body = (await post("/guided-help-choices", { ticketId: "RP-9", mode: "call" })).json();
+
+    expect(body).toMatchObject({ mode: "call", available: false, availableHours: "9 AM to 8 PM" });
+    expect(body.messageForCustomer).toContain("tomorrow at 9 AM");
+    expect(setTicketStatus).not.toHaveBeenCalled();
+    expect(saveContactFields).not.toHaveBeenCalled();
+  });
+
+  it("still starts text help outside calling hours", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-22T16:00:00Z"));
+
+    const body = (await post("/guided-help-choices", { ticketId: "RP-9", mode: "text" })).json();
+
+    expect(body).toMatchObject({ mode: "text", available: true, ticketStatus: "guided_text" });
   });
 
   it("rejects a mode it does not offer", async () => {
