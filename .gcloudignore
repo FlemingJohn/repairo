@@ -2,11 +2,12 @@
 /dist
 /.env
 /.env.*
-/.n8n-local
 /supabase
 /tests
-/n8n
 /kipps
 /*.md
 /landing/node_modules
 /landing/dist
+/launch-video
+/design-references
+/scripts
