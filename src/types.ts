@@ -21,10 +21,15 @@ export type RepairAction =
 
 export type TicketStatus =
   | RepairAction
+  | "guided_text"
+  | "guided_marked_photo"
+  | "guided_video"
   | "guided_call_started"
+  | "guided_not_fixed"
   | "payment_received"
   | "visit_booked"
   | "resolved"
+  | "closed"
   | "escalated";
 
 export type IssueReport = {
