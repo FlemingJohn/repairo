@@ -61,11 +61,22 @@ export type IssueReasoning = {
   reason: string;
 };
 
+export const invoiceChecks = ["confirmed", "does_not_match", "not_checked"] as const;
+
+export type InvoiceCheck = (typeof invoiceChecks)[number];
+
 export type TechnicianReport = {
   isProblemSolved: boolean;
   partUsed: string;
   needsCheckAtNextService: boolean;
+  invoiceCheck: InvoiceCheck;
 };
+
+export const paymentTimings = ["now", "after_repair"] as const;
+
+export type PaymentTiming = (typeof paymentTimings)[number];
+
+export type PaymentStatus = "pending" | "paid";
 
 export type EscalationCheck = {
   rating: number;
@@ -103,8 +114,17 @@ export type ServiceTicket = {
   likelyPart: string | null;
   repairAction: RepairAction;
   ticketStatus: TicketStatus;
+  technicianId: number | null;
+  paymentTiming: PaymentTiming | null;
+  paymentStatus: PaymentStatus | null;
+  paymentLinkUrl: string | null;
   createdAt: Date;
 };
+
+export type NewServiceTicket = Omit<
+  ServiceTicket,
+  "createdAt" | "technicianId" | "paymentTiming" | "paymentStatus" | "paymentLinkUrl"
+>;
 
 export type Technician = {
   id: number;
