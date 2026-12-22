@@ -96,13 +96,13 @@ describe("POST /technician-visit-requests", () => {
 
   it("quotes the visit charge only when no part was identified out of warranty", async () => {
     vi.mocked(findSparePart).mockResolvedValue({ partKey: "no_part", partName: "No spare part is needed", partPriceRupees: 0, visitChargeRupees: 399 });
-    vi.mocked(createPaymentLink).mockResolvedValue({ paymentLinkId: "plink_9", paymentLinkUrl: "https://rzp.io/visit" });
 
     const response = await post("/technician-visit-requests", { ticketId: "RP-9", purchaseDate: "2019-01" });
     const body = response.json();
 
     expect(body.action).toBe("book_paid_visit");
     expect(findSparePart).toHaveBeenCalledWith("air_conditioner", "no_part");
-    expect(body.technicianVisit.paymentLinkUrl).toBe("https://rzp.io/visit");
+    expect(body.technicianVisit.quote.totalRupees).toBe(399);
+    expect(createPaymentLink).not.toHaveBeenCalled();
   });
 });
