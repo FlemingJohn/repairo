@@ -51,36 +51,40 @@ const serviceManagerPhone = readRequiredEnvironmentVariable("SERVICE_MANAGER_PHO
 const repairoPublicUrl = readRequiredEnvironmentVariable("REPAIRO_PUBLIC_URL");
 const repairoApiKey = readRequiredEnvironmentVariable("REPAIRO_API_KEY");
 
-const stepRight = 300;
-const stepDown = 480;
-const besideDecision = 320;
+const spineY = 0;
+const branchY = -360;
+const callBranchY = -800;
+const callAuditY = -1100;
+const guardrailY = 420;
+const decisionGap = 560;
+const firstDecisionX = 320;
+const nodeGap = 320;
 
-function decisionStep(step: number): { x: number; y: number } {
-  return { x: besideDecision + step * stepRight, y: step * stepDown };
+function decisionX(step: number): number {
+  return firstDecisionX + step * decisionGap;
 }
 
-function besideStep(step: number): { x: number; y: number } {
-  const decision = decisionStep(step);
-  return { x: decision.x + besideDecision, y: decision.y };
+function branchX(step: number): number {
+  return decisionX(step) + 280;
 }
 
 const layout = {
-  trigger: { x: 0, y: 0 },
-  voiceCallDecision: decisionStep(0),
-  guidedCall: besideStep(0),
-  voiceCallAudit: { x: besideStep(0).x + besideDecision, y: -240 },
-  callRetry: { x: besideStep(0).x + besideDecision, y: 100 },
-  customerUnreachable: { x: besideStep(0).x + 2 * besideDecision, y: 100 },
-  paymentDecision: decisionStep(1),
-  paymentReceipt: besideStep(1),
-  visitDecision: decisionStep(2),
-  visitReminder: besideStep(2),
-  resolvedDecision: decisionStep(3),
-  ratingRequest: besideStep(3),
-  escalatedDecision: decisionStep(4),
-  managerAlert: besideStep(4),
-  chatEnded: { x: 0, y: 5 * stepDown },
-  chatAudit: { x: besideDecision, y: 5 * stepDown },
+  trigger: { x: 0, y: spineY },
+  voiceCallDecision: { x: decisionX(0), y: spineY },
+  guidedCall: { x: branchX(0), y: callBranchY },
+  callRetry: { x: branchX(0) + nodeGap, y: callBranchY },
+  customerUnreachable: { x: branchX(0) + 2 * nodeGap, y: callBranchY },
+  voiceCallAudit: { x: branchX(0) + nodeGap, y: callAuditY },
+  paymentDecision: { x: decisionX(1), y: spineY },
+  paymentReceipt: { x: branchX(1), y: branchY },
+  visitDecision: { x: decisionX(2), y: spineY },
+  visitReminder: { x: branchX(2), y: branchY },
+  resolvedDecision: { x: decisionX(3), y: spineY },
+  ratingRequest: { x: branchX(3), y: branchY },
+  escalatedDecision: { x: decisionX(4), y: spineY },
+  managerAlert: { x: decisionX(4) + nodeGap, y: spineY },
+  chatEnded: { x: 0, y: guardrailY },
+  chatAudit: { x: nodeGap, y: guardrailY },
 };
 
 const requestHeaders = { Authorization: `Api-Key ${kippsApiKey}`, "Content-Type": "application/json" };
