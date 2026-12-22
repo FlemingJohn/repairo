@@ -58,11 +58,12 @@ function buildPrompt(issueReport: IssueReport, sparePartChoices: Record<string, 
     "likelyPart: when a technician is needed, pick the single most likely part key from this list; otherwise return \"none\".",
     partList,
     "",
-    "steps: only when outcome is fixable_now AND a photo or video is attached, return 1 to 4 ordered steps.",
-    "Each step has a short instruction and a 2-3 word label. Mark the exact spot with ONE of these, normalized 0-1000 on the attached image:",
+    "steps: when outcome is fixable_now, return 1 to 4 ordered, safe steps the customer can follow. For any other outcome, return an empty steps list.",
+    "Each step has a short instruction and a 2-3 word label.",
+    "When a photo or video is attached, also mark the exact spot of each step with ONE of these, normalized 0-1000 on the attached image:",
     "- box_2d as [ymin, xmin, ymax, xmax] for a whole area such as a filter or a panel.",
     "- point_2d as [y, x] for one small target such as a button or a screw, which will be shown with an arrow.",
-    "Only mark parts that are actually visible in the attached media. If no photo or video is attached, return an empty steps list.",
+    "Only mark parts that are actually visible in the attached media. With no photo or video, or when the part is not visible, leave box_2d and point_2d out.",
     "Write instruction and label in the same language and mix the customer used (for an Indian language use its native script with English words kept in English, as people actually type).",
   ].join("\n");
 }
@@ -93,7 +94,9 @@ function normalizeSteps(rawSteps: RawStep[]): RepairStep[] {
     if (step.box_2d !== undefined && step.box_2d.length === 4) {
       const [ymin, xmin, ymax, xmax] = step.box_2d as [number, number, number, number];
       steps.push({ instruction: step.instruction, label: step.label, box: [ymin, xmin, ymax, xmax], point: null });
+      continue;
     }
+    steps.push({ instruction: step.instruction, label: step.label, box: null, point: null });
   }
   return steps;
 }
