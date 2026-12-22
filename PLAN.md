@@ -23,7 +23,7 @@ See `README.md` for the full description, `kipps/README.md` for the Kipps setup 
 | Cloud Run (`repairo-hackathon-2026`, asia-southeast1) | Live, warm-up ping, ₹100 budget alert |
 | Gemini (`repairo-gemini-free`, billing off) | Live |
 | Razorpay payment links and signed webhook | Tested in test mode |
-| n8n full-flow workflow | Built by script, tested locally |
+| Kipps service workflow (13 nodes) | Built by script through the Kipps API, live |
 | Kipps contact custom fields (23) and tags (6) | Created through the Kipps API |
 | Kipps setup text and Knowledge Base files | Written in `kipps/` |
 | Landing page | `https://repairo-server-478063929006.asia-southeast1.run.app` |
@@ -37,7 +37,7 @@ See `README.md` for the full description, `kipps/README.md` for the Kipps setup 
 | 4 | Voice Agent: phone number, then the agent (API possible) | You and me | — |
 | 5 | Supabase: one technician and prices for the demo parts | You | — |
 | 6 | Razorpay webhook to `/payment-webhooks` | You | — |
-| 7 | n8n Cloud: build the cloud workflow, import, give webhook URLs to Kipps | Me | 4 (voicebot IDs) |
+| 7 | Kipps service workflow: built by `npm run setup:kipps-service-workflow` | Me | 4 (voicebot IDs) |
 | 8 | End-to-end test on real WhatsApp | Both | 1–7 |
 | 9 | Runtime test of BUGS.md #1, then email the bug reports (S1 first) | Me, you send | 3 |
 | 10 | Public GitHub repo | Me | Your GitHub account |
