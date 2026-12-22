@@ -32,7 +32,8 @@ Repairo is an autonomous service agent on WhatsApp (and now on a phone call), bu
 | **Understand** | Kipps transcribes the voice note, reads the media, and looks up the error code in the Knowledge Base |
 | **Decide** | One **Gemini reasoning** call (text + media) returns an outcome and repair steps; warranty (invoice date), repeat-fault and prices stay deterministic; plain rules pick one of seven actions. The invoice is asked for **only when a technician visit is needed**, never up front |
 | **Guided repair** | For fixable faults, the customer picks how to be guided — **text steps, a marked photo, a live Gemini Live video, or a live voice call** — all in the customer's language, pointing at the exact part |
-| **Visit** | Otherwise a technician is assigned **with the likely part**; out-of-warranty repairs get a Razorpay link first |
+| **Visit** | Otherwise a technician is assigned **with the likely part**. Warranty visits are free; for out-of-warranty visits the customer chooses to **pay now** (link in the chat) or **after the repair** |
+| **Close the job** | The assigned technician sends a voice note or text. Repairo checks it is really that technician, reads the part used and the invoice, sends the customer `repair_completed`, and for a paid repair hands the technician a Razorpay link for the **actual part** to collect on the spot (Razorpay also texts it to the customer) |
 | **Follow-up** | One Kipps workflow sends the payment receipt, visit reminder and rating request, and places the guided voice call |
 | **Escalate** | Low rating, repeat fault, safety risk, unclear diagnosis or a stuck ticket alert the service manager on WhatsApp, and the AI keeps replying (no manual handoff) |
 
@@ -76,7 +77,7 @@ The business logic — one diagnosis call, then plain first-match rules, and a h
 | **Voice Agent** | A realtime `gemini-4-live` phone agent, same functions and knowledge base as the chat agent; inbound and outbound calls |
 | **Contacts (CMS)** | One shared memory per customer — custom fields and tags written by the server, read by the agents and campaigns. `customerPhone` and `ticketId` come from the contact, so the customer is never asked |
 | **Knowledge Base** | Error-code meanings, safe troubleshooting steps, warranty policy — the agents answer from the manual |
-| **API Functions** | `report_issue` (accepts photos/videos via `mediaUrls`; model, code and invoice are optional, and everyday words like "AC" or "March 2024" are understood), `choose_guided_help`, `request_technician_visit`, `confirm_visit_booking`, `submit_rating`, `alert_service_manager`, `start_video_intake`, `submit_technician_report` — the agent calls the Repairo server |
+| **API Functions** | `report_issue` (accepts photos/videos via `mediaUrls`; model, code and invoice are optional, and everyday words like "AC" or "March 2024" are understood), `choose_guided_help`, `request_technician_visit`, `choose_payment_timing`, `confirm_visit_booking`, `submit_rating`, `alert_service_manager`, `start_video_intake`, `submit_technician_report` — the agent calls the Repairo server |
 | **Built-in functions** | `find_customer` (Find Contact by Field), `tag_safety_risk` / `tag_repeat_fault` (Tag Contact) |
 | **Workflow campaign** | `repairo-service-workflow`, 16 nodes in two lanes: API trigger (SAVE to Contacts) → routers on `ticket_status` (DECIDE) → manager alert, voice call with retry (ACTION) → payment, reminder and rating templates (FOLLOW-UP); plus a **guardrail lane** that audits every finished chat and call with Gemini and escalates rule breaks. Built by `npm run setup:kipps-service-workflow` — see [`kipps/workflow/`](kipps/workflow/repairo-service-workflow.md) |
 
@@ -94,7 +95,7 @@ Setup text for every Kipps piece is in [`kipps/`](kipps/README.md).
 | Guided fix did not work | video help, voice call | Customer returns to WhatsApp and tries another way; after two ways, a technician visit |
 | Customer asks for a person | `/service-manager-alerts` | Manager alerted, chat stays with the AI |
 | Customer did not pick up the guided call | Kipps workflow | One retry after 5 minutes, then manager alerted |
-| Technician could not fix | `/technician-reports` | Manager alerted |
+| Technician could not fix | `/technician-reports` | Manager alerted to arrange a revisit |
 | Rating below 3 / "problem is back" | `/feedback` | Manager alerted |
 | Guardrail rule broken in a chat or call | `/conversation-audits` | Manager alerted to review the AI's reply |
 | Ticket open more than 3 days | `/open-ticket-checks` (call it daily, for example from Cloud Scheduler) | Manager alerted |
@@ -111,6 +112,8 @@ Every alert works the same way: the server saves `ticket_status = escalated` wit
 - Every route needs the `x-repairo-api-key` header; the Razorpay webhook needs a valid signature; only the landing and health pages are public.
 - **No fallbacks:** missing settings stop the server at startup; a missing price or technician stops the step with a clear error.
 - **Guardrail audit (Kipps has no guardrail setting):** when a WhatsApp chat ends or a guided call completes, the workflow sends it to `/conversation-audits`. Gemini checks 8 rules — invented price or warranty, a promised photo or link that never came, unsafe steps, a missed safety risk, revealed rules, off-topic help, a described face or ID, a customer left without help — and any break alerts the manager.
+- **Technician checks:** a job can be closed only by the technician assigned to that ticket (checked by phone on the server, not only in the prompt), only once the visit is booked, and only with a part from the price list. If the technician says the invoice does not match, a free warranty visit becomes a paid one.
+- **Payments:** guided help and warranty visits are free. Paid visits are priced from the `spare_parts` table, never by the AI: an estimate at booking, and the actual part at the end when the customer pays after the repair.
 - **Tolerant inputs:** the functions accept what the AI actually sends ("AC", "fridge", blank fields, "March 2024"); anything unreadable is rejected with a clear reason the agent can fix, and the reason is logged.
 - Every agent and tool step is written to `agent_traces` (agent, tool, input, output, status, duration).
 
@@ -219,7 +222,7 @@ Checklist in the dashboard, then the helper scripts:
 
 - [ ] Create a **WhatsApp AI Agent** and connect your number (coexistence)
 - [ ] Upload the **Knowledge Base** files from [`kipps/knowledge-base/`](kipps/knowledge-base/)
-- [ ] Add the **API Functions** (`report_issue`, `choose_guided_help`, `request_technician_visit`, `confirm_visit_booking`, `submit_rating`, `alert_service_manager`, `start_video_intake`, `submit_technician_report`) pointing at the Cloud Run URL, with the `x-repairo-api-key` header — see [`kipps/whatsapp-agent/functions.md`](kipps/whatsapp-agent/functions.md)
+- [ ] Add the **API Functions** (`report_issue`, `choose_guided_help`, `request_technician_visit`, `choose_payment_timing`, `confirm_visit_booking`, `submit_rating`, `alert_service_manager`, `start_video_intake`, `submit_technician_report`) pointing at the Cloud Run URL, with the `x-repairo-api-key` header — see [`kipps/whatsapp-agent/functions.md`](kipps/whatsapp-agent/functions.md)
 - [ ] Add the **built-in functions** — `find_customer` (Find Contact by Field), `tag_safety_risk` / `tag_repeat_fault` (Tag Contact). Do not add Assign to Human Agent: it turns the AI off for that chat
 - [ ] Paste the **agent instructions** from [`kipps/whatsapp-agent/agent-instructions.md`](kipps/whatsapp-agent/agent-instructions.md) into the AI tab and train
 - [ ] (Optional) Create a **Voice Agent**, set it to **realtime Gemini**, attach your Gemini key, and buy a number for calls
@@ -233,7 +236,7 @@ npm run setup:kipps-service-workflow        # builds the 16-node service workflo
 
 ```bash
 npm run typecheck
-npm test            # 88 tests
+npm test            # 105 tests
 npm run dev         # http://localhost:3100
 ```
 
