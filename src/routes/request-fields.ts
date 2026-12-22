@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { normalizeIndianPhone } from "../domain/normalize-indian-phone.js";
 import { parseApplianceType } from "../domain/parse-appliance-type.js";
 import { parseGuidedHelpMode } from "../domain/parse-guided-help-mode.js";
 import { parsePaymentTiming } from "../domain/parse-payment-timing.js";
@@ -26,6 +27,29 @@ function treatNotGivenAsMissing(value: unknown): unknown {
 }
 
 export const optionalText = z.preprocess(treatNotGivenAsMissing, z.string().optional());
+
+const ticketIdPattern = /^RP-\d+$/;
+
+export const phoneText = z.string().transform((text, context) => {
+  const digitCount = text.replace(/\D/g, "").length;
+  if (digitCount < 10 || digitCount > 15) {
+    context.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: "Use the customer's WhatsApp number with country code, for example 919677163971, not a name",
+    });
+    return z.NEVER;
+  }
+  return normalizeIndianPhone(text);
+});
+
+export const ticketIdText = z
+  .string()
+  .transform((text) => text.trim().toUpperCase())
+  .refine((ticketId) => ticketIdPattern.test(ticketId), {
+    message: "Use a ticket ID like RP-1797955989270 from report_issue, not a name. Leave it out if there is no ticket",
+  });
+
+export const optionalTicketIdText = z.preprocess(treatNotGivenAsMissing, ticketIdText.optional());
 
 export const applianceTypeText = z.string().transform((text, context) => {
   const applianceType = parseApplianceType(text);
