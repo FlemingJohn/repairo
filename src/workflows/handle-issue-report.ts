@@ -111,7 +111,7 @@ export async function handleIssueReport(issueReport: IssueReport, toolName: stri
     }),
   );
 
-  const technicianVisit = visitPlan === null ? null : await confirmTechnicianVisit(trace, issueReport.customerPhone, visitPlan);
+  const technicianVisit = visitPlan === null ? null : await confirmTechnicianVisit(trace, visitPlan);
   const videoHelpUrl = action === "guided_repair_call" ? createVideoHelpUrl(trace.ticketId) : null;
 
   const firstImage = media.find((item) => item.mimeType.startsWith("image/"));
