@@ -6,7 +6,10 @@ type Campaign = {
   name: string;
   campaign_status: string;
   webhook_secret: string;
+  workflow_data: { nodes?: WorkflowNode[] } | null;
 };
+
+type CallingNumber = { integrationId: unknown; phoneNumber: unknown };
 
 type WorkflowIssue = {
   severity: string;
@@ -168,12 +171,37 @@ function managerNotificationNode(
   };
 }
 
-function voiceCallNode(id: string, position: { x: number; y: number }, name: string, delay: Delay): WorkflowNode {
+function readChosenCallingNumbers(campaign: Campaign): Map<string, CallingNumber> {
+  const existingNodes = campaign.workflow_data === null ? [] : (campaign.workflow_data.nodes ?? []);
+  const chosen = new Map<string, CallingNumber>();
+  for (const node of existingNodes) {
+    if (node.type === "callNode" && node.data.integrationId !== undefined) {
+      chosen.set(node.id, { integrationId: node.data.integrationId, phoneNumber: node.data.phoneNumber });
+    }
+  }
+  return chosen;
+}
+
+function voiceCallNode(
+  id: string,
+  position: { x: number; y: number },
+  name: string,
+  delay: Delay,
+  chosenCallingNumbers: Map<string, CallingNumber>,
+): WorkflowNode {
+  const callingNumber = chosenCallingNumbers.get(id);
   return {
     id,
     type: "callNode",
     position,
-    data: { label: name, customName: name, agentId: voiceAgentId, agentName: "Repairo Voice Agent", ...delay },
+    data: {
+      label: name,
+      customName: name,
+      agentId: voiceAgentId,
+      agentName: "Repairo Voice Agent",
+      ...delay,
+      ...(callingNumber === undefined ? {} : callingNumber),
+    },
   };
 }
 
@@ -214,6 +242,7 @@ function requireTemplate(templates: Map<string, WhatsappTemplate>, name: string)
 }
 
 function buildWorkflow(campaign: Campaign, templates: Map<string, WhatsappTemplate>): object {
+  const chosenCallingNumbers = readChosenCallingNumbers(campaign);
   const managerAlert = requireTemplate(templates, "service_manager_alert");
 
   const nodes: WorkflowNode[] = [
@@ -225,8 +254,8 @@ function buildWorkflow(campaign: Campaign, templates: Map<string, WhatsappTempla
       "{{phone_number}}",
     ]),
     ticketStatusRouter("router_call", row.voiceCall, "guided_call_started", "Voice call chosen?"),
-    voiceCallNode("call_customer", { x: column.act, y: row.voiceCall }, "Guided repair call", noDelay),
-    voiceCallNode("call_retry", { x: column.retry, y: row.voiceCall }, "Call again in 5 minutes", { delayType: "static", delayMinutes: 5 }),
+    voiceCallNode("call_customer", { x: column.act, y: row.voiceCall }, "Guided repair call", noDelay, chosenCallingNumbers),
+    voiceCallNode("call_retry", { x: column.retry, y: row.voiceCall }, "Call again in 5 minutes", { delayType: "static", delayMinutes: 5 }, chosenCallingNumbers),
     managerNotificationNode("notify_unreachable", { x: column.last, y: row.voiceCall }, "Alert manager: customer unreachable", managerAlert, [
       "{{ticket_id}}",
       "Customer did not pick up the guided repair call",
