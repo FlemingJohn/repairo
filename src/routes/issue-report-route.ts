@@ -1,14 +1,13 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { normalizeIndianPhone } from "../domain/normalize-indian-phone.js";
 import type { IssueReport } from "../types.js";
 import { handleIssueReport } from "../workflows/handle-issue-report.js";
-import { applianceTypeText, optionalPurchaseDate, optionalText } from "./request-fields.js";
+import { applianceTypeText, optionalPurchaseDate, optionalText, phoneText } from "./request-fields.js";
 
 const noErrorCode = "none";
 
 const issueReportShape = z.object({
-  customerPhone: z.string().min(1),
+  customerPhone: phoneText,
   applianceType: applianceTypeText,
   applianceModel: optionalText,
   errorCode: optionalText,
@@ -26,7 +25,7 @@ function normalizeMediaUrls(value: string | string[] | undefined): string[] {
 export function parseIssueReport(body: unknown): IssueReport {
   const parsed = issueReportShape.parse(body);
   return {
-    customerPhone: normalizeIndianPhone(parsed.customerPhone),
+    customerPhone: parsed.customerPhone,
     applianceType: parsed.applianceType,
     applianceModel: parsed.applianceModel ?? "",
     errorCode: parsed.errorCode ?? noErrorCode,
