@@ -24,6 +24,8 @@
   .stage { position: relative; width: 100%; aspect-ratio: 3 / 4; background: #000000; }
   .stage video, .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
   .stage video { object-fit: contain; }
+  .stage img.frozen { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000000; }
+  .freeze-hint { position: absolute; left: 12px; right: 12px; bottom: 12px; padding: 8px 12px; border-radius: 8px; background: rgba(0, 0, 0, 0.65); color: #ffffff; font-size: 0.85rem; text-align: center; }
   .step-label { margin: 12px 20px 0; padding: 10px 14px; border-radius: 10px; background: #ffb020; color: #1d1d1b; font-weight: 500; }
   .captions { margin: 12px 20px; min-height: 3.2em; font-size: 1.05rem; line-height: 1.5; }
   .controls { display: flex; gap: 10px; padding: 0 20px 24px; flex-wrap: wrap; }
@@ -56,7 +58,9 @@
   <section id="call-panel" class="hidden">
     <div class="stage">
       <video id="camera-view" autoplay playsinline muted></video>
+      <img id="frozen-frame" class="frozen hidden" alt="The picture with the part marked">
       <canvas id="highlight-layer"></canvas>
+      <div class="freeze-hint hidden" id="freeze-hint">Paused to show you where. Tap to go back to the live camera.</div>
     </div>
     <div class="step-label hidden" id="step-label"></div>
     <div class="captions" id="captions" aria-live="polite"></div>
