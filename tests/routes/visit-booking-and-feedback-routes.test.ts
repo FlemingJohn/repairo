@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FastifyInstance } from "fastify";
 import {
+  findOptionalServiceTicket,
   findServiceTicket,
   hasSameFaultWithin30Days,
   recordTicketFeedback,
@@ -13,6 +14,8 @@ import { startTestServer, testApiKeyHeader } from "../helpers/start-test-server.
 vi.mock("../../src/database/agent-traces-repository.js", () => ({ recordAgentTrace: vi.fn() }));
 vi.mock("../../src/database/service-tickets-repository.js", () => ({
   findServiceTicket: vi.fn(),
+  findOptionalServiceTicket: vi.fn(),
+  findLatestOpenTicket: vi.fn(),
   hasSameFaultWithin30Days: vi.fn(),
   recordTicketFeedback: vi.fn(),
   recordVisitBooking: vi.fn(),
@@ -39,6 +42,7 @@ afterAll(async () => {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(findOptionalServiceTicket).mockImplementation((ticketId) => findServiceTicket(ticketId));
   vi.useRealTimers();
   vi.mocked(findServiceTicket).mockResolvedValue(ticket);
   vi.mocked(hasSameFaultWithin30Days).mockResolvedValue(false);
