@@ -1,15 +1,17 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { findServiceTicket, recordVisitBooking } from "../database/service-tickets-repository.js";
+import { recordVisitBooking } from "../database/service-tickets-repository.js";
 import { addDays, isAfterToday, toDateText, todayInIndia } from "../domain/dates.js";
 import { saveContactFields } from "../kipps/save-contact-fields.js";
 import { runTracedStep, type TraceContext } from "../traces/run-traced-step.js";
 import { visitSlots } from "../types.js";
-import { ticketIdText } from "./request-fields.js";
+import { findCustomerTicket } from "../workflows/find-customer-ticket.js";
+import { lookupTicketIdText, optionalPhoneText } from "./request-fields.js";
 
 const visitBookingShape = z
   .object({
-    ticketId: ticketIdText,
+    ticketId: lookupTicketIdText,
+    customerPhone: optionalPhoneText,
     visitDate: z.string().date(),
     visitSlot: z.enum(visitSlots),
     visitNote: z.string().max(300).optional(),
@@ -22,8 +24,8 @@ const visitBookingShape = z
 export async function visitBookingRoute(server: FastifyInstance): Promise<void> {
   server.post("/visit-bookings", async (request) => {
     const booking = visitBookingShape.parse(request.body);
-    const trace: TraceContext = { ticketId: booking.ticketId, agentName: "repairo_booking_flow", toolName: "confirm_visit_booking" };
-    const ticket = await findServiceTicket(booking.ticketId);
+    const ticket = await findCustomerTicket(booking.ticketId, booking.customerPhone);
+    const trace: TraceContext = { ticketId: ticket.ticketId, agentName: "repairo_booking_flow", toolName: "confirm_visit_booking" };
     const reminderDate = toDateText(addDays(new Date(booking.visitDate), -1));
     const visitNote = booking.visitNote === undefined ? null : booking.visitNote;
 
