@@ -1,6 +1,12 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FastifyInstance } from "fastify";
-import { findServiceTicket, recordWarrantyStatus, setTicketStatus } from "../../src/database/service-tickets-repository.js";
+import {
+  findLatestOpenTicket,
+  findOptionalServiceTicket,
+  findServiceTicket,
+  recordWarrantyStatus,
+  setTicketStatus,
+} from "../../src/database/service-tickets-repository.js";
 import { findSparePart } from "../../src/database/spare-parts-repository.js";
 import { findTechnicianForAppliance } from "../../src/database/technicians-repository.js";
 import { saveContactFields } from "../../src/kipps/save-contact-fields.js";
@@ -10,6 +16,8 @@ import { startTestServer, testApiKeyHeader } from "../helpers/start-test-server.
 vi.mock("../../src/database/agent-traces-repository.js", () => ({ recordAgentTrace: vi.fn() }));
 vi.mock("../../src/database/service-tickets-repository.js", () => ({
   findServiceTicket: vi.fn(),
+  findOptionalServiceTicket: vi.fn(),
+  findLatestOpenTicket: vi.fn(),
   setTicketStatus: vi.fn(),
   recordWarrantyStatus: vi.fn(),
   assignTechnician: vi.fn(),
@@ -47,6 +55,7 @@ afterAll(async () => {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(findOptionalServiceTicket).mockImplementation((ticketId) => findServiceTicket(ticketId));
   vi.mocked(findServiceTicket).mockResolvedValue(guidedTicket);
   vi.mocked(findTechnicianForAppliance).mockResolvedValue({ id: 1, name: "Karthik", phone: "+910000000099" });
 });
@@ -73,6 +82,29 @@ describe("POST /guided-help-choices", () => {
       ticket_status: "guided_call_started",
       guided_help_mode: "call",
     });
+  });
+
+  it("finds the customer's open ticket by phone when the agent sends a wrong ticket ID", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-22T06:00:00Z"));
+    vi.mocked(findOptionalServiceTicket).mockResolvedValue(null);
+    vi.mocked(findLatestOpenTicket).mockResolvedValue(guidedTicket);
+
+    const response = await post("/guided-help-choices", { ticketId: "Fleming", customerPhone: "919600000001", mode: "video" });
+
+    expect(response.statusCode).toBe(200);
+    expect(findLatestOpenTicket).toHaveBeenCalledWith("+919600000001");
+    expect(setTicketStatus).toHaveBeenCalledWith("RP-9", "guided_video");
+  });
+
+  it("says report_issue comes first when the customer has no open ticket", async () => {
+    vi.mocked(findLatestOpenTicket).mockResolvedValue(null);
+
+    const response = await post("/guided-help-choices", { customerPhone: "919600000001", mode: "text" });
+
+    expect(response.statusCode).toBe(404);
+    expect(response.json().error).toContain("Call report_issue first");
+    expect(setTicketStatus).not.toHaveBeenCalled();
   });
 
   it("does not start a voice call outside calling hours and says when calls are available", async () => {
