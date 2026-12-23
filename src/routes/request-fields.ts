@@ -35,7 +35,7 @@ export const phoneText = z.string().transform((text, context) => {
   if (digitCount < 10 || digitCount > 15) {
     context.addIssue({
       code: z.ZodIssueCode.custom,
-      message: `Use the customer's WhatsApp number with country code, for example 919677163971, not "${text}"`,
+      message: `Use the customer's WhatsApp number with country code, for example 919876543210, not "${text}"`,
     });
     return z.NEVER;
   }
@@ -50,6 +50,18 @@ export const ticketIdText = z
   });
 
 export const optionalTicketIdText = z.preprocess(treatNotGivenAsMissing, ticketIdText.optional());
+
+function keepOnlyRealTicketId(value: unknown): unknown {
+  if (typeof value !== "string") {
+    return undefined;
+  }
+  const ticketId = value.trim().toUpperCase();
+  return ticketIdPattern.test(ticketId) ? ticketId : undefined;
+}
+
+export const lookupTicketIdText = z.preprocess(keepOnlyRealTicketId, z.string().optional());
+
+export const optionalPhoneText = z.preprocess(treatNotGivenAsMissing, phoneText.optional());
 
 export const applianceTypeText = z.string().transform((text, context) => {
   const applianceType = parseApplianceType(text);
