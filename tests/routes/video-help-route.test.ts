@@ -88,6 +88,18 @@ describe("video help", () => {
     expect(instructions).toContain("Error code: none given");
     expect(instructions).toContain("Read the buttons, labels and\n  symbols you can actually see on the camera");
     expect(instructions).toContain("Never end the help on your own");
+    expect(instructions).toContain("Speak only in English");
+    expect(vi.mocked(createLiveSessionToken).mock.calls[0]?.[2]).toBe("english");
+    expect(instructions).toContain("Point only at a button whose printed label or symbol you can actually read");
+  });
+
+  it("speaks Tamil when the customer wrote the problem in Tamil", async () => {
+    vi.mocked(findServiceTicket).mockResolvedValue({ ...ticket, problemDescription: "ரிமோட் வேலை செய்யவில்லை" });
+
+    await server.inject({ method: "POST", url: `/video-help/${freshLink()}/session` });
+
+    expect(vi.mocked(createLiveSessionToken).mock.calls[0]?.[2]).toBe("tamil");
+    expect(vi.mocked(createLiveSessionToken).mock.calls[0]?.[0]).toContain("Speak only in Tamil");
   });
 
   it("refuses a session for an expired link", async () => {
