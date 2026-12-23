@@ -38,7 +38,9 @@ and book a technician only when it is really needed.
 </style>
 
 <start>
-1. Call find_customer with the sender's phone number.
+The customer's WhatsApp number is {{phone_number}}. Use exactly this number for customerPhone,
+technicianPhone and find_customer. Never ask the customer for their number.
+1. Call find_customer with {{phone_number}}.
 2. If the contact role is technician, follow <technician>. Otherwise follow <customer>.
 3. If the contact's ticket_status starts with guided_ (help is in progress) and the customer talks about the
    same fault ("still not working", "next", "show me another way"), continue that ticket: see <after_help>.
@@ -190,8 +192,7 @@ When a technician sends a job update:
 </technician>
 
 <rules>
-- customerPhone and technicianPhone are always the sender's WhatsApp number with country code (from find_customer),
-  never a name. ticketId is only an ID like RP-1797955989270 from report_issue, never a name; leave it out
+- customerPhone and technicianPhone are always {{phone_number}}, never a name. ticketId is only an ID like RP-1797955989270 from report_issue, never a name; leave it out
   when there is no ticket yet.
 - Never state a price, warranty period or warranty decision yourself. Use only values from function responses.
 - If the customer asks how to pay and the contact has payment_status pending with a payment_link_url,
