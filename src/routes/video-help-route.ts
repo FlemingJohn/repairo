@@ -9,6 +9,7 @@ import { findServiceTicket } from "../database/service-tickets-repository.js";
 import { findModelSeries } from "../domain/find-model-series.js";
 import { isSafetyRiskSummary } from "../domain/is-safety-risk-summary.js";
 import { runTracedStep, type TraceContext } from "../traces/run-traced-step.js";
+import { languageFromCustomerText } from "../video-help/help-languages.js";
 import { buildLiveSessionInstructions } from "../video-help/live-session-instructions.js";
 import { checkVideoHelpLinkToken } from "../video-help/video-help-link.js";
 import { escalateTicket } from "../workflows/escalate-ticket.js";
@@ -63,11 +64,12 @@ export async function videoHelpRoute(server: FastifyInstance): Promise<void> {
 
     const trace: TraceContext = { ticketId, agentName: "repairo_video_help", toolName: "start_video_help" };
     const ticket = await findServiceTicket(ticketId);
+    const language = languageFromCustomerText(ticket.problemDescription);
     const manualSections = await runTracedStep(trace, "load_manual_sections", { model: ticket.model }, () =>
       findManualSections(ticket.applianceType, findModelSeries(ticket.model)),
     );
-    const liveSessionToken = await runTracedStep(trace, "create_live_session_token", { model: liveSessionModel }, () =>
-      createLiveSessionToken(buildLiveSessionInstructions(ticket, manualSections), repairSessionTools),
+    const liveSessionToken = await runTracedStep(trace, "create_live_session_token", { model: liveSessionModel, language }, () =>
+      createLiveSessionToken(buildLiveSessionInstructions(ticket, manualSections, language), repairSessionTools, language),
     );
 
     return {
