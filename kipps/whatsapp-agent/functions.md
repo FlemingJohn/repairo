@@ -33,6 +33,8 @@ Description: Call when the customer picks how to be guided. The voice call is pl
 | ticketId | no | ticketId from report_issue |
 | mode | yes | text, marked_photo, video or call |
 
+Returns: `messageForCustomer` (send it exactly; it holds the link for video and marked photo), `linkForCustomer`, `steps` (for text), `needsPhoto` (marked photo picked before a photo was sent), `available` (false for a call outside 9 AM to 8 PM).
+
 ### request_technician_visit → `/technician-visit-requests`
 Description: Call when the customer wants a technician after guided help did not fix it.
 
