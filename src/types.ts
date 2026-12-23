@@ -40,7 +40,6 @@ export type IssueReport = {
   errorCodeMeaning: string;
   problemDescription: string;
   purchaseDate: string | null;
-  mediaUrls: string[];
 };
 
 export const issueOutcomes = ["fixable_now", "needs_technician", "dangerous", "need_more_info"] as const;
@@ -118,6 +117,7 @@ export type ServiceTicket = {
   paymentTiming: PaymentTiming | null;
   paymentStatus: PaymentStatus | null;
   paymentLinkUrl: string | null;
+  repairSteps: RepairStep[];
   createdAt: Date;
 };
 
