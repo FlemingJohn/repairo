@@ -47,6 +47,8 @@ Repairo replies in the **same language and mix the customer uses** — Tamil, Hi
 
 Real screenshots from one customer's chat: an AC remote problem, solved in Tamil.
 
+> In this demo the customer replies "not fixed" **on purpose** after the live video help and after the marked photo, to show every way Repairo can help. A real customer stops as soon as one fix works.
+
 #### 1. Report on WhatsApp · Kipps WhatsApp agent + Gemini reasoning
 
 <table>
