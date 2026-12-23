@@ -5,6 +5,7 @@ import { z } from "zod";
 import { environmentVariables } from "../config/environment-variables.js";
 import { findMarkedHelp, type MarkedHelp } from "../database/marked-help-repository.js";
 import { drawStepsOnPhoto, hasMarkedSpot } from "../guided-image/draw-marked-image.js";
+import { markPhotoHelpWhenOpened } from "../workflows/mark-photo-help.js";
 
 const publicFolder = join(process.cwd(), "public");
 const pageTemplate = readFileSync(join(publicFolder, "marked-help.html"), "utf8");
@@ -56,10 +57,11 @@ export async function markedHelpRoute(server: FastifyInstance): Promise<void> {
     if (markedHelp === null) {
       return reply.status(410).send({ error: "This photo help link has expired" });
     }
+    const markedSteps = await markPhotoHelpWhenOpened(markedHelp);
     return {
       ticketId: markedHelp.ticketId,
       whatsappNumber: environmentVariables.repairoWhatsappNumber,
-      steps: markedHelp.steps.map((step, index) => ({
+      steps: markedSteps.map((step, index) => ({
         number: index + 1,
         label: step.label,
         instruction: step.instruction,
