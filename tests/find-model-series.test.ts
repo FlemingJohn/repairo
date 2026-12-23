@@ -7,7 +7,8 @@ describe("findModelSeries", () => {
     expect(findModelSeries("inv-900")).toBe("INV");
   });
 
-  it("refuses a model without leading letters", () => {
-    expect(() => findModelSeries("1500")).toThrow('Cannot find a model series in "1500"');
+  it("finds no series when the model is missing or has no leading letters", () => {
+    expect(findModelSeries("1500")).toBeNull();
+    expect(findModelSeries("")).toBeNull();
   });
 });
