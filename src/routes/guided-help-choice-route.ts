@@ -1,12 +1,13 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { findServiceTicket, setTicketStatus } from "../database/service-tickets-repository.js";
+import { setTicketStatus } from "../database/service-tickets-repository.js";
 import { callingHoursText, indiaTimeText, isWithinCallingHours, nextCallingTimeText } from "../domain/calling-hours.js";
 import type { GuidedHelpMode } from "../domain/parse-guided-help-mode.js";
 import { saveContactFields } from "../kipps/save-contact-fields.js";
 import { runTracedStep, type TraceContext } from "../traces/run-traced-step.js";
 import type { TicketStatus } from "../types.js";
-import { guidedHelpModeText, ticketIdText } from "./request-fields.js";
+import { findCustomerTicket } from "../workflows/find-customer-ticket.js";
+import { guidedHelpModeText, lookupTicketIdText, optionalPhoneText } from "./request-fields.js";
 
 const ticketStatusForMode: Record<GuidedHelpMode, TicketStatus> = {
   text: "guided_text",
@@ -16,7 +17,8 @@ const ticketStatusForMode: Record<GuidedHelpMode, TicketStatus> = {
 };
 
 const guidedHelpChoiceShape = z.object({
-  ticketId: ticketIdText,
+  ticketId: lookupTicketIdText,
+  customerPhone: optionalPhoneText,
   mode: guidedHelpModeText,
 });
 
@@ -31,8 +33,8 @@ function callNotAvailableMessage(now: Date): string {
 export async function guidedHelpChoiceRoute(server: FastifyInstance): Promise<void> {
   server.post("/guided-help-choices", async (request) => {
     const choice = guidedHelpChoiceShape.parse(request.body);
-    const trace: TraceContext = { ticketId: choice.ticketId, agentName: "repairo_service_agent", toolName: "choose_guided_help" };
-    const ticket = await findServiceTicket(choice.ticketId);
+    const ticket = await findCustomerTicket(choice.ticketId, choice.customerPhone);
+    const trace: TraceContext = { ticketId: ticket.ticketId, agentName: "repairo_service_agent", toolName: "choose_guided_help" };
     const now = new Date();
 
     if (choice.mode === "call" && !isWithinCallingHours(now)) {
