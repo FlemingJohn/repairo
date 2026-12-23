@@ -1,5 +1,6 @@
 import { GoogleGenAI, MediaResolution, Modality, Type, type FunctionDeclaration } from "@google/genai";
 import { environmentVariables } from "../config/environment-variables.js";
+import { liveVoiceName, speechLanguageCode, type HelpLanguage } from "../video-help/help-languages.js";
 
 export const liveSessionModel = "gemini-4-live";
 
@@ -89,7 +90,11 @@ export const intakeSessionTools: FunctionDeclaration[] = [
   },
 ];
 
-export async function createLiveSessionToken(instructions: string, tools: FunctionDeclaration[]): Promise<string> {
+export async function createLiveSessionToken(
+  instructions: string,
+  tools: FunctionDeclaration[],
+  language: HelpLanguage,
+): Promise<string> {
   const now = Date.now();
 
   const token = await gemini.authTokens.create({
@@ -101,11 +106,15 @@ export async function createLiveSessionToken(instructions: string, tools: Functi
         model: liveSessionModel,
         config: {
           responseModalities: [Modality.AUDIO],
+          speechConfig: {
+            voiceConfig: { prebuiltVoiceConfig: { voiceName: liveVoiceName } },
+            languageCode: speechLanguageCode[language],
+          },
           systemInstruction: instructions,
           tools: [{ functionDeclarations: tools }],
           inputAudioTranscription: {},
           outputAudioTranscription: {},
-          mediaResolution: MediaResolution.MEDIA_RESOLUTION_LOW,
+          mediaResolution: MediaResolution.MEDIA_RESOLUTION_MEDIUM,
           contextWindowCompression: { slidingWindow: {} },
         },
       },
