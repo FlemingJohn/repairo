@@ -70,7 +70,6 @@ export async function videoIntakeRoute(server: FastifyInstance): Promise<void> {
       errorCodeMeaning: "none",
       problemDescription: details.problemDescription,
       purchaseDate: details.purchaseDate ?? null,
-      mediaUrls: [],
     };
     return handleIssueReport(issueReport, "submit_issue_details");
   });
