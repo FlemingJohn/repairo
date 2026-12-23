@@ -48,9 +48,10 @@ export async function videoIntakeRoute(server: FastifyInstance): Promise<void> {
     if (customerPhone === null) {
       return rejectInvalidLink(reply);
     }
+    const language = "english";
     const trace: TraceContext = { ticketId: "intake", agentName: "repairo_video_intake", toolName: "start_video_intake" };
-    const liveSessionToken = await runTracedStep(trace, "create_live_session_token", { model: liveSessionModel }, () =>
-      createLiveSessionToken(buildIntakeSessionInstructions(), intakeSessionTools),
+    const liveSessionToken = await runTracedStep(trace, "create_live_session_token", { model: liveSessionModel, language }, () =>
+      createLiveSessionToken(buildIntakeSessionInstructions(language), intakeSessionTools, language),
     );
     return { liveSessionToken, model: liveSessionModel, mode: "intake" };
   });
