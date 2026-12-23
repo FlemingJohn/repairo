@@ -21,7 +21,6 @@ Description: Call as soon as you know which appliance and what is wrong. Diagnos
 | errorCode | no | Code or letters on the screen |
 | errorCodeMeaning | no | Meaning of the code from the Knowledge Base |
 | purchaseDate | no | Purchase date or month and year, for example 2024-03-15 or March 2024 |
-| mediaUrls | no | Link of the photo or video the customer sent |
 
 Returns: `ticketId`, `action`, `steps`, `markedHelpUrl` (a page that shows the customer's photo with one step marked at a time), `videoHelpUrl`, `technicianVisit` (with `quote` and `paymentLinkUrl`), `messageForCustomer`.
 
@@ -30,7 +29,8 @@ Description: Call when the customer picks how to be guided. The voice call is pl
 
 | Attribute | Required | Description |
 |---|---|---|
-| ticketId | yes | ticketId from report_issue |
+| customerPhone | yes | The customer's WhatsApp number |
+| ticketId | no | ticketId from report_issue |
 | mode | yes | text, marked_photo, video or call |
 
 ### request_technician_visit → `/technician-visit-requests`
@@ -38,7 +38,8 @@ Description: Call when the customer wants a technician after guided help did not
 
 | Attribute | Required | Description |
 |---|---|---|
-| ticketId | yes | ticketId from report_issue |
+| customerPhone | yes | The customer's WhatsApp number |
+| ticketId | no | ticketId from report_issue |
 | purchaseDate | no | Purchase date or month and year, when the customer gives it |
 
 Returns: `action` (need_purchase_date, book_free_visit or book_paid_visit), `technicianVisit` (with the estimate in `quote`), `messageForCustomer`.
@@ -48,7 +49,8 @@ Description: Call for a paid visit after asking the customer whether they want t
 
 | Attribute | Required | Description |
 |---|---|---|
-| ticketId | yes | ticketId |
+| customerPhone | yes | The customer's WhatsApp number |
+| ticketId | no | ticketId |
 | timing | yes | now or after_repair |
 
 Returns: `timing`, `estimateRupees`, `paymentLinkUrl` (only when timing is now; Razorpay also sends it by SMS), `messageForCustomer`.
@@ -58,7 +60,8 @@ Description: Call after the customer confirms the visit day and slot.
 
 | Attribute | Required | Description |
 |---|---|---|
-| ticketId | yes | ticketId |
+| customerPhone | yes | The customer's WhatsApp number |
+| ticketId | no | ticketId |
 | visitDate | yes | YYYY-MM-DD, from tomorrow onwards |
 | visitSlot | yes | morning, afternoon or evening |
 | visitNote | no | Anything the technician should know |
@@ -68,7 +71,8 @@ Description: Call when the customer gives a rating from 1 to 5.
 
 | Attribute | Required | Description |
 |---|---|---|
-| ticketId | yes | ticketId |
+| customerPhone | yes | The customer's WhatsApp number |
+| ticketId | no | ticketId |
 | rating | yes | 1 to 5 |
 | isWorking | yes | true if the appliance works now |
 | comment | no | What the customer said |
