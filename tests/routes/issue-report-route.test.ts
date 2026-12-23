@@ -44,6 +44,7 @@ vi.mock("../../src/database/issue-diagnoses-repository.js", () => ({
 }));
 vi.mock("../../src/workflows/save-photo-for-marking.js", () => ({ savePhotoForMarking: vi.fn() }));
 vi.mock("../../src/payments/create-payment-link.js", () => ({ createPaymentLink: vi.fn() }));
+vi.mock("../../src/links/create-short-link.js", () => ({ createShortLink: vi.fn(async () => "https://repairo.test/h/video01") }));
 
 const acNotCooling = {
   customerPhone: "+910000000001",
