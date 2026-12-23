@@ -37,6 +37,9 @@
   .panel { padding: 28px 20px; display: flex; flex-direction: column; gap: 14px; }
   .panel h2 { margin: 0; font-size: 1.3rem; font-weight: 600; }
   .panel p { margin: 0; line-height: 1.5; color: #d3e2dc; }
+  .loading { align-items: center; text-align: center; padding-top: 64px; }
+  .spinner { width: 44px; height: 44px; border-radius: 50%; border: 4px solid rgba(255, 255, 255, 0.15); border-top-color: #2f7d68; animation: spin 0.9s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
   .text-button { background: none; color: #a9b8b2; text-decoration: underline; min-height: 44px; }
 </style>
 </head>
@@ -47,6 +50,12 @@
     <span class="progress-text" id="progress-text"></span>
   </header>
   <div class="progress" id="progress-bar"></div>
+
+  <section id="loading-panel" class="panel loading">
+    <div class="spinner"></div>
+    <h2>Marking your photo</h2>
+    <p>Our AI is finding each part to press or clean on your photo. This takes about 15 seconds.</p>
+  </section>
 
   <section id="step-panel" class="hidden">
     <figure class="photo"><img id="step-photo" alt="Your photo with this step marked"></figure>
