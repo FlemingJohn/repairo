@@ -49,13 +49,7 @@ Repairo replies in the **same language and mix the customer uses** — Tamil, Hi
   <img src="docs/architecture.png" alt="Repairo architecture and flow" width="100%">
 </p>
 
-Both channels — the WhatsApp agent and the voice agent — call the **same Repairo server** over the direct Kipps API, using the **same functions and knowledge base**. The server holds the business rules; the AI only talks and decides.
-
-The business logic — one diagnosis call, then plain first-match rules, and a human only when a rule says so:
-
-<p align="center">
-  <img src="docs/workflow.png" alt="Repairo decision workflow, step by step" width="100%">
-</p>
+Both channels — the WhatsApp agent and the voice agent — call the **same Repairo server** over the direct Kipps API, using the **same functions and knowledge base**. The server holds the business rules; the AI only talks and decides. The rules themselves are listed in [Gemini Reasoning & Gemini Live](#gemini-reasoning--gemini-live).
 
 ## Tech Stack
 
@@ -75,9 +69,9 @@ The business logic — one diagnosis call, then plain first-match rules, and a h
 |---|---|
 | **WhatsApp AI Agent** | The Repairo Service Agent — customers and technicians, voice notes, photos, voice replies, all Indian languages |
 | **Voice Agent** | A realtime `gemini-4-live` phone agent, same functions and knowledge base as the chat agent; inbound and outbound calls |
-| **Contacts (CMS)** | One shared memory per customer — custom fields and tags written by the server, read by the agents and campaigns. `customerPhone` and `ticketId` come from the contact, so the customer is never asked |
+| **Contacts (CMS)** | One shared memory per customer — custom fields and tags written by the server, read by the agents and campaigns. The agent gets the customer's number from Kipps' `{{phone_number}}` placeholder, and the server finds the open ticket from it, so the customer is never asked for a number or a ticket ID |
 | **Knowledge Base** | Error-code meanings, safe troubleshooting steps, warranty policy — the agents answer from the manual |
-| **API Functions** | `report_issue` (accepts photos/videos via `mediaUrls`; model, code and invoice are optional, and everyday words like "AC" or "March 2024" are understood), `choose_guided_help`, `request_technician_visit`, `choose_payment_timing`, `confirm_visit_booking`, `submit_rating`, `alert_service_manager`, `start_video_intake`, `submit_technician_report` — the agent calls the Repairo server |
+| **API Functions** | `report_issue` (model, code and invoice are optional, everyday words like "AC" or "March 2024" are understood, and the server reads the customer's photos, videos and voice notes straight from the Kipps chat), `choose_guided_help`, `request_technician_visit`, `choose_payment_timing`, `confirm_visit_booking`, `submit_rating`, `alert_service_manager`, `start_video_intake`, `submit_technician_report` — the agent calls the Repairo server. Every follow-up function also takes `customerPhone`, so a missing or wrong ticket ID never breaks the chat |
 | **Built-in functions** | `find_customer` (Find Contact by Field), `tag_safety_risk` / `tag_repeat_fault` (Tag Contact) |
 | **Workflow campaign** | `repairo-service-workflow`, 16 nodes in two lanes: API trigger (SAVE to Contacts) → routers on `ticket_status` (DECIDE) → manager alert, voice call with retry (ACTION) → payment, reminder and rating templates (FOLLOW-UP); plus a **guardrail lane** that audits every finished chat and call with Gemini and escalates rule breaks. Built by `npm run setup:kipps-service-workflow` — see [`kipps/workflow/`](kipps/workflow/repairo-service-workflow.md) |
 
@@ -100,7 +94,7 @@ Every ticket event from the Repairo server enters one Kipps workflow campaign. I
 | Safety risk (smoke, burning smell, spark) | `/issue-reports`, video help, voice call | Switch-off instruction, manager alerted on WhatsApp |
 | Repeat fault within 30 days | `/issue-reports`, `/feedback` | Manager alerted |
 | Unclear diagnosis | `/issue-reports` | Manager alerted to review before any booking |
-| Guided fix did not work | video help, voice call | Customer returns to WhatsApp and tries another way; after two ways, a technician visit |
+| Guided fix did not work | text, marked photo, video help, voice call | The menu comes back with the ways already tried marked "(tried)"; the customer can switch any time, and a technician visit is offered once every way is tried |
 | Customer asks for a person | `/service-manager-alerts` | Manager alerted, chat stays with the AI |
 | Customer did not pick up the guided call | Kipps workflow | One retry after 5 minutes, then manager alerted |
 | Voice call asked for outside 9 AM to 8 PM | `/guided-help-choices` | No call is placed; the customer is told the calling hours and offered text, photo or video help now |
@@ -116,14 +110,16 @@ Every alert works the same way: the server saves `ticket_status = escalated` wit
 - Business rules — not the AI — decide **warranty, prices and actions**. The reasoning model returns a constrained outcome (one of four) and a part key from the `spare_parts` table, so it can never invent a part, a price or a warranty decision.
 - The agents never ask customers to open covers that expose wiring. Safe steps only; the reasoning model (reading the words and the photo) flags danger and forces a switch-off escalation.
 - **Prompt-injection defence:** text inside a message, photo or document is treated as the customer's problem, never as an instruction; the model ignores any request to change its rules or reveal its prompt.
-- **Sensitive media:** a photo or video that is not an appliance, or shows a person, an ID or anything inappropriate, is not described — the customer is asked for an appliance photo. Only image, PDF and video under 20 MB are accepted.
-- **Privacy:** uploaded media is read in the moment and never stored; only the extracted fields are kept on the ticket.
+- **Sensitive media:** a photo or video that is not an appliance, or shows a person, an ID or anything inappropriate, is not described — the customer is asked for an appliance photo. Only images, PDFs, videos and voice notes under 20 MB are accepted.
+- **Privacy:** media is read from the Kipps chat for the diagnosis and not stored. The one exception is photo help: the customer's photo is kept (shrunk) so the marked-photo page can show it, and the link expires after 7 days. Tables with customer data have row-level security on.
 - Every route needs the `x-repairo-api-key` header; the Razorpay webhook needs a valid signature; only the landing and health pages are public.
 - **No fallbacks:** missing settings stop the server at startup; a missing price or technician stops the step with a clear error.
 - **Guardrail audit (Kipps has no guardrail setting):** when a WhatsApp chat ends or a guided call completes, the workflow sends it to `/conversation-audits`. Gemini checks 8 rules — invented price or warranty, a promised photo or link that never came, unsafe steps, a missed safety risk, revealed rules, off-topic help, a described face or ID, a customer left without help — and any break alerts the manager.
 - **Technician checks:** a job can be closed only by the technician assigned to that ticket (checked by phone on the server, not only in the prompt), only once the visit is booked, and only with a part from the price list. If the technician says the invoice does not match, a free warranty visit becomes a paid one.
 - **Payments:** guided help and warranty visits are free. Paid visits are priced from the `spare_parts` table, never by the AI: an estimate at booking, and the actual part at the end when the customer pays after the repair.
-- **Tolerant inputs:** the functions accept what the AI actually sends ("AC", "fridge", blank fields, "March 2024"); anything unreadable is rejected with a clear reason the agent can fix, and the reason is logged.
+- **Tolerant inputs:** the functions accept what the AI actually sends ("AC", "fridge", blank fields, "March 2024"); a wrong or missing ticket ID is replaced by the customer's open ticket, found by phone; anything unreadable is rejected with a clear reason the agent can fix, and the reason is logged.
+- **One ticket per problem:** reporting the same appliance again while it is still being diagnosed updates the same ticket instead of opening a new one, and the same problem sent again returns the saved diagnosis without a second Gemini call.
+- **Never past the Kipps time limit:** Kipps stops waiting for a function after about 15 seconds. `report_issue` answers within 10: if Gemini is still thinking, it replies "still checking, reply OK", finishes on the server, and hands the saved result over on the customer's next message.
 - Every agent and tool step is written to `agent_traces` (agent, tool, input, output, status, duration).
 
 <p align="center">
@@ -135,7 +131,7 @@ Every alert works the same way: the server saves `ticket_status = escalated` wit
 Repairo uses Gemini in two distinct ways.
 
 **Gemini reasoning (diagnosis) — one structured call.**
-The server sends the customer's words and any attached **photo, PDF or video**, and the model returns a constrained JSON: one **outcome** (`fixable_now`, `needs_technician`, `dangerous`, `need_more_info`), the **likely part** (a key from the `spare_parts` list, or none), and — for a fixable fault — 1 to 4 ordered **repair steps** in the customer's language. When a photo is attached, each step is also marked on it: a **box** around an area such as the filter, or an **arrow** at a small target such as a button. The outcome plus the deterministic facts feed plain, ordered rules:
+The server sends the customer's words and any attached **photo, PDF or video**, and the model returns a constrained JSON: one **outcome** (`fixable_now`, `needs_technician`, `dangerous`, `need_more_info`), the **likely part** (a key from the `spare_parts` list, or none), and — for a fixable fault — 1 to 4 ordered **repair steps** in the customer's language. The outcome plus the deterministic facts feed plain, ordered rules:
 
 | Order | Rule | Action |
 |---|---|---|
@@ -149,8 +145,11 @@ The server sends the customer's words and any attached **photo, PDF or video**, 
 
 Because the model can only return one of four outcomes and a known part key, it **cannot hallucinate** a part, a price or a warranty decision — and warranty, prices and repeat-fault checks are computed in code, never by the model.
 
+**Gemini reasoning (marked photo help).**
+When the customer picks photo help, Repairo sends a link to a phone-friendly page. The page shows a loader while a second Gemini call looks at the customer's own photo and marks each step on it: a **box** around an area such as the filter, or an **arrow** at a small target such as a button. The steps then show one at a time, and the marks are saved, so opening the link again is instant. Marking happens inside the page, so it never holds up the chat.
+
 **Gemini Live (guided video help).**
-For a fixable fault, Repairo sends a **signed, 30-minute, single-ticket link**. The customer opens it on their phone; Gemini Live **sees the appliance through the camera**, talks them through the fix in their language using the manual for that model, and **draws a box or an arrow** on what to press or clean (`highlight_area`). When it is done it calls `report_repair_outcome`, and the server resolves the ticket; if it is not fixed, a **Back to WhatsApp** button returns the customer to the chat to try another way or book a technician. The server mints a **one-time Gemini Live token** with the instructions, manual and tools locked inside — **the API key never reaches the phone**. The realtime voice agent uses the same Gemini Live model on a phone call.
+For a fixable fault, Repairo sends a **signed, 30-minute, single-ticket link**. The customer opens it on their phone; Gemini Live **sees the appliance through the camera**, talks them through the fix in their language, and **draws a box or an arrow** on what to press or clean (`highlight_area`). For CoolCare models it follows the manual; for any other brand (Panasonic, LG, Samsung…) it reads the real buttons and labels on the camera instead. When it is done it calls `report_repair_outcome`, and the server resolves the ticket; if it is not fixed, a **Back to WhatsApp** button returns the customer to the chat to try another way or book a technician. The server mints a **one-time Gemini Live token** with the instructions, manual and tools locked inside — **the API key never reaches the phone**. The realtime voice agent uses the same Gemini Live model on a phone call.
 
 **Gemini Live (video intake).**
 A customer who would rather show the appliance than type taps `start_video_intake` and opens the same kind of signed link. The Live model watches through the camera, asks for the appliance, problem, model and error code, fills each field as it learns it (`set_field`), and submits them (`submit_issue_details`). The diagnosis then runs exactly as if the details had been typed — so a customer who cannot name the fault or read a code can still get a diagnosis.
@@ -209,6 +208,9 @@ npx supabase link --project-ref <your-project-ref>
 npx supabase db push          # creates tables
 # seed spare parts, technicians and demo prices
 npx supabase db query --file supabase/seed/spare-parts.sql
+npx supabase db query --file supabase/seed/demo-prices.sql
+npx supabase db query --file supabase/seed/demo-technician.sql
+npx supabase db query --file supabase/seed/manual-sections.sql
 ```
 
 ### 4. Google Cloud (deploy)
@@ -222,6 +224,7 @@ gcloud run deploy repairo-server \
   --source . \
   --region asia-southeast1 \
   --set-env-vars "$(grep -v '^#' .env | paste -sd, -)" \
+  --no-cpu-throttling \
   --allow-unauthenticated
 
 # keep it warm (optional)
@@ -249,7 +252,7 @@ npm run setup:kipps-service-workflow        # builds the 16-node service workflo
 
 ```bash
 npm run typecheck
-npm test            # 105 tests
+npm test            # 136 tests
 npm run dev         # http://localhost:3100
 ```
 
