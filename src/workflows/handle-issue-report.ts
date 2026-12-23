@@ -1,8 +1,10 @@
-import { randomUUID } from "node:crypto";
 import { reasonAboutIssue } from "../ai/reason-about-issue.js";
-import { environmentVariables } from "../config/environment-variables.js";
-import { saveMarkedHelp } from "../database/marked-help-repository.js";
-import { createServiceTicket, hasSameFaultWithin30Days } from "../database/service-tickets-repository.js";
+import {
+  createServiceTicket,
+  findTicketStillBeingDiagnosed,
+  hasSameFaultWithin30Days,
+  updateServiceTicketDiagnosis,
+} from "../database/service-tickets-repository.js";
 import { listSparePartChoices } from "../database/spare-parts-repository.js";
 import { checkWarrantyStatus } from "../domain/check-warranty-status.js";
 import { createTicketId } from "../domain/create-ticket-id.js";
@@ -10,31 +12,74 @@ import { customerMessageForAction } from "../domain/customer-messages.js";
 import { expertCallbackText } from "../domain/calling-hours.js";
 import { decideNextRepairAction } from "../domain/decide-next-repair-action.js";
 import { escalationReasonForAction, escalationReasonText } from "../domain/escalation-reasons.js";
-import { hasMarkedSpot, shrinkPhoto } from "../guided-image/draw-marked-image.js";
+import { readRecentCustomerMedia } from "../kipps/read-recent-customer-media.js";
 import { saveContactFields } from "../kipps/save-contact-fields.js";
-import { fetchMedia } from "../media/fetch-media.js";
+import { fetchMedia, type FetchedMedia } from "../media/fetch-media.js";
 import { runTracedStep, type TraceContext } from "../traces/run-traced-step.js";
-import type { IssueReport } from "../types.js";
+import type { IssueReport, ServiceTicket } from "../types.js";
 import { createVideoHelpUrl } from "../video-help/video-help-url.js";
 import { confirmTechnicianVisit } from "./confirm-technician-visit.js";
 import { planTechnicianVisit } from "./plan-technician-visit.js";
+import { savePhotoForMarking } from "./save-photo-for-marking.js";
 
 const noErrorCode = "none";
 
+function findNewestPhoto(media: FetchedMedia[]): FetchedMedia | undefined {
+  return media.filter((item) => item.mimeType.startsWith("image/")).at(-1);
+}
+
+function sameProblemText(text: string): string {
+  return text.trim().toLowerCase().replace(/\s+/g, " ");
+}
+
+function isSameProblem(ticket: ServiceTicket, issueReport: IssueReport): boolean {
+  return sameProblemText(ticket.problemDescription) === sameProblemText(issueReport.problemDescription);
+}
+
+async function offerPhotoHelpForDiagnosedTicket(trace: TraceContext, ticket: ServiceTicket, photo: FetchedMedia) {
+  const markedHelpUrl = await savePhotoForMarking(trace, ticket.applianceType, photo, ticket.repairSteps);
+  return {
+    ticketId: ticket.ticketId,
+    action: "guided_repair_call" as const,
+    warrantyStatus: ticket.warrantyStatus,
+    isRepeatFault: false,
+    outcome: "fixable_now" as const,
+    steps: ticket.repairSteps,
+    technicianVisit: null,
+    videoHelpUrl: createVideoHelpUrl(ticket.ticketId),
+    markedHelpUrl,
+    expertCallbackText: expertCallbackText(new Date()),
+    messageForCustomer: customerMessageForAction.guided_repair_call,
+  };
+}
+
 export async function handleIssueReport(issueReport: IssueReport, toolName: string) {
+  const ticketBeingDiagnosed = await findTicketStillBeingDiagnosed(issueReport.customerPhone, issueReport.applianceType);
+  const isNewTicket = ticketBeingDiagnosed === null;
   const trace: TraceContext = {
-    ticketId: createTicketId(),
+    ticketId: isNewTicket ? createTicketId() : ticketBeingDiagnosed.ticketId,
     agentName: "repairo_service_agent",
     toolName,
   };
 
-  const media = await runTracedStep(trace, "fetch_media", { count: issueReport.mediaUrls.length }, () =>
-    fetchMedia(issueReport.mediaUrls),
-  );
+  const [media, sparePartChoices] = await Promise.all([
+    runTracedStep(trace, "read_customer_media", { customerPhone: issueReport.customerPhone }, () =>
+      readRecentCustomerMedia(issueReport.customerPhone, new Date()),
+    ).then((mediaUrls) => runTracedStep(trace, "fetch_media", { count: mediaUrls.length }, () => fetchMedia(mediaUrls))),
+    runTracedStep(trace, "list_spare_parts", { applianceType: issueReport.applianceType }, () =>
+      listSparePartChoices(issueReport.applianceType),
+    ),
+  ]);
+  const photo = findNewestPhoto(media);
 
-  const sparePartChoices = await runTracedStep(trace, "list_spare_parts", { applianceType: issueReport.applianceType }, () =>
-    listSparePartChoices(issueReport.applianceType),
-  );
+  const isPhotoForDiagnosedTicket =
+    ticketBeingDiagnosed !== null &&
+    ticketBeingDiagnosed.repairSteps.length > 0 &&
+    isSameProblem(ticketBeingDiagnosed, issueReport) &&
+    photo !== undefined;
+  if (isPhotoForDiagnosedTicket) {
+    return offerPhotoHelpForDiagnosedTicket(trace, ticketBeingDiagnosed, photo);
+  }
 
   const reasoning = await runTracedStep(trace, "gemini_reasoning", issueReport, () =>
     reasonAboutIssue(issueReport, sparePartChoices, media),
@@ -80,25 +125,27 @@ export async function handleIssueReport(issueReport: IssueReport, toolName: stri
       ? await planTechnicianVisit(trace, issueReport.applianceType, reasoning.likelyPart, visitAction)
       : null;
 
-  await runTracedStep(trace, "save_service_ticket", { action }, () =>
-    createServiceTicket({
-      ticketId: trace.ticketId,
-      customerPhone: issueReport.customerPhone,
-      applianceType: issueReport.applianceType,
-      model: issueReport.applianceModel,
-      errorCode: issueReport.errorCode,
-      errorCodeMeaning: issueReport.errorCodeMeaning,
-      problemDescription: issueReport.problemDescription,
-      warrantyStatus,
-      likelyPart: reasoning.likelyPart,
-      repairAction: action,
-      ticketStatus: action,
-    }),
+  const ticketToSave = {
+    ticketId: trace.ticketId,
+    customerPhone: issueReport.customerPhone,
+    applianceType: issueReport.applianceType,
+    model: issueReport.applianceModel,
+    errorCode: issueReport.errorCode,
+    errorCodeMeaning: issueReport.errorCodeMeaning,
+    problemDescription: issueReport.problemDescription,
+    warrantyStatus,
+    likelyPart: reasoning.likelyPart,
+    repairAction: action,
+    ticketStatus: action,
+    repairSteps: reasoning.steps,
+  };
+  await runTracedStep(trace, "save_service_ticket", { action, isNewTicket }, () =>
+    isNewTicket ? createServiceTicket(ticketToSave) : updateServiceTicketDiagnosis(ticketToSave),
   );
 
   const escalationReason = escalationReasonForAction(action);
 
-  await runTracedStep(trace, "save_kipps_contact", { action }, () =>
+  const savingContact = runTracedStep(trace, "save_kipps_contact", { action }, () =>
     saveContactFields(issueReport.customerPhone, {
       ticket_id: trace.ticketId,
       ticket_status: escalationReason === null ? action : "escalated",
@@ -113,19 +160,14 @@ export async function handleIssueReport(issueReport: IssueReport, toolName: stri
     }),
   );
 
-  const technicianVisit = visitPlan === null ? null : await confirmTechnicianVisit(trace, visitPlan);
   const videoHelpUrl = action === "guided_repair_call" ? createVideoHelpUrl(trace.ticketId) : null;
+  const canMarkPhoto = action === "guided_repair_call" && reasoning.steps.length > 0 && photo !== undefined;
 
-  const firstImage = media.find((item) => item.mimeType.startsWith("image/"));
-  const markedHelpUrl =
-    action === "guided_repair_call" && reasoning.steps.some(hasMarkedSpot) && firstImage !== undefined
-      ? await runTracedStep(trace, "save_marked_help", { steps: reasoning.steps.length }, async () => {
-          const photoJpeg = await shrinkPhoto(Buffer.from(firstImage.base64, "base64"));
-          const token = randomUUID();
-          await saveMarkedHelp(token, trace.ticketId, photoJpeg, reasoning.steps);
-          return `${environmentVariables.repairoPublicUrl}/marked-help/${token}`;
-        })
-      : null;
+  const [technicianVisit, markedHelpUrl] = await Promise.all([
+    visitPlan === null ? null : confirmTechnicianVisit(trace, visitPlan),
+    canMarkPhoto ? savePhotoForMarking(trace, issueReport.applianceType, photo, reasoning.steps) : null,
+    savingContact,
+  ]);
 
   return {
     ticketId: trace.ticketId,
