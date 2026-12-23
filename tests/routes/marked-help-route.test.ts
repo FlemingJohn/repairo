@@ -1,11 +1,14 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FastifyInstance } from "fastify";
 import sharp from "sharp";
-import { findMarkedHelp } from "../../src/database/marked-help-repository.js";
+import { markStepsOnPhoto } from "../../src/ai/mark-steps-on-photo.js";
+import { findMarkedHelp, saveMarkedSteps } from "../../src/database/marked-help-repository.js";
 import type { RepairStep } from "../../src/types.js";
 import { startTestServer } from "../helpers/start-test-server.js";
 
-vi.mock("../../src/database/marked-help-repository.js", () => ({ findMarkedHelp: vi.fn(), saveMarkedHelp: vi.fn() }));
+vi.mock("../../src/database/marked-help-repository.js", () => ({ findMarkedHelp: vi.fn(), saveMarkedHelp: vi.fn(), saveMarkedSteps: vi.fn() }));
+vi.mock("../../src/ai/mark-steps-on-photo.js", () => ({ markStepsOnPhoto: vi.fn() }));
+vi.mock("../../src/database/agent-traces-repository.js", () => ({ recordAgentTrace: vi.fn() }));
 
 const token = "2e3c9e05-dee1-4650-b485-9587af55dcad";
 
@@ -28,7 +31,7 @@ afterAll(async () => {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.mocked(findMarkedHelp).mockResolvedValue({ token, ticketId: "RP-21", photoJpeg, steps, createdAt: new Date() });
+  vi.mocked(findMarkedHelp).mockResolvedValue({ token, ticketId: "RP-21", applianceType: "air_conditioner", photoJpeg, steps, markedAt: new Date(), createdAt: new Date() });
 });
 
 describe("photo help page", () => {
@@ -53,6 +56,23 @@ describe("photo help page", () => {
     });
   });
 
+  it("marks the photo the first time the customer opens it, then saves the marks", async () => {
+    const textSteps = steps.map((step) => ({ ...step, box: null, point: null }));
+    vi.mocked(findMarkedHelp).mockResolvedValue({ token, ticketId: "RP-21", applianceType: "air_conditioner", photoJpeg, steps: textSteps, markedAt: null, createdAt: new Date() });
+    vi.mocked(markStepsOnPhoto).mockResolvedValue(steps);
+
+    const response = await server.inject({ method: "GET", url: `/marked-help/${token}/data` });
+
+    expect(response.json().steps.map((step: { isMarked: boolean }) => step.isMarked)).toEqual([false, true]);
+    expect(markStepsOnPhoto).toHaveBeenCalledWith("air_conditioner", textSteps, photoJpeg);
+    expect(saveMarkedSteps).toHaveBeenCalledWith(token, steps);
+  });
+
+  it("does not mark the photo again once it is marked", async () => {
+    await server.inject({ method: "GET", url: `/marked-help/${token}/data` });
+    expect(markStepsOnPhoto).not.toHaveBeenCalled();
+  });
+
   it("draws one step on the photo as a JPEG", async () => {
     const response = await server.inject({ method: "GET", url: `/marked-help/${token}/steps/2` });
 
@@ -70,8 +90,10 @@ describe("photo help page", () => {
     vi.mocked(findMarkedHelp).mockResolvedValue({
       token,
       ticketId: "RP-21",
+      applianceType: "air_conditioner",
       photoJpeg,
       steps,
+      markedAt: new Date(),
       createdAt: new Date(Date.now() - 8 * 24 * 60 * 60 * 1000),
     });
 
