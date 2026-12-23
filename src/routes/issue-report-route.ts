@@ -1,7 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { IssueReport } from "../types.js";
-import { handleIssueReport } from "../workflows/handle-issue-report.js";
+import { kippsWaitLimitMs, reportIssueWithinTimeLimit } from "../workflows/report-issue-within-time-limit.js";
 import { applianceTypeText, optionalPurchaseDate, optionalText, phoneText } from "./request-fields.js";
 
 const noErrorCode = "none";
@@ -14,13 +14,7 @@ const issueReportShape = z.object({
   errorCodeMeaning: optionalText,
   problemDescription: z.string().min(1),
   purchaseDate: optionalPurchaseDate,
-  mediaUrls: z.union([z.string(), z.array(z.string())]).optional(),
 });
-
-function normalizeMediaUrls(value: string | string[] | undefined): string[] {
-  const list = value === undefined ? [] : Array.isArray(value) ? value : [value];
-  return list.filter((url) => url.trim().length > 0);
-}
 
 export function parseIssueReport(body: unknown): IssueReport {
   const parsed = issueReportShape.parse(body);
@@ -32,13 +26,12 @@ export function parseIssueReport(body: unknown): IssueReport {
     errorCodeMeaning: parsed.errorCodeMeaning ?? noErrorCode,
     problemDescription: parsed.problemDescription,
     purchaseDate: parsed.purchaseDate ?? null,
-    mediaUrls: normalizeMediaUrls(parsed.mediaUrls),
   };
 }
 
 export async function issueReportRoute(server: FastifyInstance): Promise<void> {
   server.post("/issue-reports", async (request) => {
     const issueReport = parseIssueReport(request.body);
-    return handleIssueReport(issueReport, "report_issue");
+    return reportIssueWithinTimeLimit(issueReport, "report_issue", kippsWaitLimitMs);
   });
 }
