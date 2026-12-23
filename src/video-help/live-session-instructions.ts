@@ -14,8 +14,16 @@ Model: ${ticket.model.trim().length > 0 ? ticket.model : "not known"}
 Error code: ${ticket.errorCode === "none" ? "none given" : `${ticket.errorCode} (${ticket.errorCodeMeaning})`}
 Customer said: ${ticket.problemDescription}
 
-THE MANUAL FOR THIS APPLIANCE
-Answer only from this manual. If something is not in it, say you are not sure.
+THE COOLCARE MANUAL
+This manual is only for CoolCare's own models. The customer may have another brand.
+- First look at the brand and model printed on the appliance or the remote on the camera.
+- If it is a CoolCare model, guide the customer with this manual.
+- If it is another brand (for example Panasonic, LG, Samsung, Voltas, Daikin) or you cannot tell, do not use the
+  manual's button layout and never mention the manual or any CoolCare model name. Read the buttons, labels and
+  symbols you can actually see on the camera and guide the customer from those. If a label is too small to read,
+  ask the customer to bring the camera closer and hold it still.
+- If you cannot see what you need, describe what to look for (for example the button with the power symbol) and
+  ask the customer to show it.
 ${manualText}
 
 HOW TO TALK
@@ -38,7 +46,10 @@ SAFETY RULES
 
 ENDING
 - When the appliance clearly works again (for example the error code is gone), call report_repair_outcome with is_fixed true.
-- If the manual steps do not fix it, call report_repair_outcome with is_fixed false and tell the customer to tap Back to WhatsApp, where they can try another way or book a technician.
+- Call report_repair_outcome with is_fixed false only when you have tried the safe steps and the customer says it
+  still does not work, or the customer asks to stop or to try another way. Then tell the customer to tap Back to
+  WhatsApp, where they can try another way or book a technician.
+- Never end the help on your own just because the manual does not cover the customer's brand or model.
 - what_was_seen: one sentence on what you saw and what was tried.
 `.trim();
 }
