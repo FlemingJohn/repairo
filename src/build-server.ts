@@ -20,6 +20,7 @@ import { videoIntakeLinkRoute } from "./routes/video-intake-link-route.js";
 import { videoIntakeRoute } from "./routes/video-intake-route.js";
 import { visitBookingRoute } from "./routes/visit-booking-route.js";
 import { requireRepairoApiKey } from "./security/require-repairo-api-key.js";
+import { NoOpenTicketError } from "./workflows/find-customer-ticket.js";
 
 export type ServerOptions = {
   repairoApiKey: string;
@@ -36,6 +37,10 @@ export async function buildServer(options: ServerOptions): Promise<FastifyInstan
     if (error instanceof ZodError) {
       request.log.warn({ url: request.url, details: error.issues }, "rejected invalid request");
       return reply.status(400).send({ error: "Invalid request", details: error.issues });
+    }
+    if (error instanceof NoOpenTicketError) {
+      request.log.warn({ url: request.url, reason: error.message }, "no open ticket");
+      return reply.status(404).send({ error: error.message });
     }
     request.log.error(error);
     return reply.status(500).send({ error: error.message });
