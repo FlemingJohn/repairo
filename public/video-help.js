@@ -19,7 +19,9 @@ const microphoneSampleRate = 16000;
 const speakerSampleRate = 24000;
 const microphoneChunkSamples = 1600;
 const cameraFrameIntervalMs = 1000;
-const cameraFrameWidth = 640;
+const cameraFrameWidth = 960;
+const cameraFrameQuality = 0.8;
+const freezeDurationMs = 6000;
 const maximumHelpMinutes = 10;
 const maximumReconnects = 20;
 const closeDelayAfterOutcomeMs = 6000;
@@ -31,6 +33,8 @@ const page = {
   callPanel: document.getElementById("call-panel"),
   cameraView: document.getElementById("camera-view"),
   highlightLayer: document.getElementById("highlight-layer"),
+  frozenFrame: document.getElementById("frozen-frame"),
+  freezeHint: document.getElementById("freeze-hint"),
   stepLabel: document.getElementById("step-label"),
   captions: document.getElementById("captions"),
   muteButton: document.getElementById("mute-button"),
@@ -95,6 +99,8 @@ async function submitIntake() {
 }
 
 const help = {
+  lastFrameUrl: null,
+  freezeTimer: null,
   liveSession: null,
   liveModel: null,
   resumeHandle: null,
@@ -229,8 +235,9 @@ function sendCameraFrame() {
   frameCanvas.width = cameraFrameWidth;
   frameCanvas.height = Math.round((video.videoHeight / video.videoWidth) * cameraFrameWidth);
   frameCanvas.getContext("2d").drawImage(video, 0, 0, frameCanvas.width, frameCanvas.height);
-  const jpegBase64 = frameCanvas.toDataURL("image/jpeg", 0.7).split(",")[1];
-  help.liveSession.sendRealtimeInput({ video: { data: jpegBase64, mimeType: "image/jpeg" } });
+  const frameUrl = frameCanvas.toDataURL("image/jpeg", cameraFrameQuality);
+  help.lastFrameUrl = frameUrl;
+  help.liveSession.sendRealtimeInput({ video: { data: frameUrl.split(",")[1], mimeType: "image/jpeg" } });
 }
 
 function displayedVideoArea() {
@@ -313,17 +320,37 @@ function drawHighlight() {
   drawBoxHighlight(context, area, help.highlight.box, help.highlight.label);
 }
 
+function unfreezeCamera() {
+  clearTimeout(help.freezeTimer);
+  help.freezeTimer = null;
+  page.frozenFrame.classList.add("hidden");
+  page.freezeHint.classList.add("hidden");
+  help.highlight = null;
+  drawHighlight();
+}
+
+function freezeOnLastFrame() {
+  if (help.lastFrameUrl === null) {
+    return;
+  }
+  page.frozenFrame.src = help.lastFrameUrl;
+  page.frozenFrame.classList.remove("hidden");
+  page.freezeHint.classList.remove("hidden");
+  clearTimeout(help.freezeTimer);
+  help.freezeTimer = setTimeout(unfreezeCamera, freezeDurationMs);
+}
+
 function showHighlight(label, box, point) {
   help.highlight = { label, box, point };
   page.stepLabel.textContent = label;
   page.stepLabel.classList.remove("hidden");
+  freezeOnLastFrame();
   drawHighlight();
 }
 
 function clearHighlight() {
-  help.highlight = null;
+  unfreezeCamera();
   page.stepLabel.classList.add("hidden");
-  drawHighlight();
 }
 
 function showCaption(text) {
@@ -404,7 +431,7 @@ function handleServerMessage(message) {
 }
 
 async function requestLiveSessionToken() {
-  const response = await fetch(sessionUrl, { method: "POST" });
+  const response = await fetch(sessionUrl, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
   if (!response.ok) {
     throw new Error(`Could not start video help (status ${response.status})`);
   }
@@ -582,5 +609,7 @@ page.humanButton.addEventListener("click", () => {
 page.endButton.addEventListener("click", () => {
   finishHelp(false, "Customer ended video help before the problem was fixed", 0, "Video help did not fix it");
 });
+
+document.querySelector(".stage").addEventListener("click", unfreezeCamera);
 
 window.addEventListener("resize", drawHighlight);
