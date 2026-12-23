@@ -8,7 +8,7 @@ export const customerMessageForAction: Record<RepairAction, string> = {
   human_review:
     "Thank you. A service expert will check your details and reply here shortly.",
   guided_repair_call:
-    "This can usually be fixed in a few minutes. Shall I call you and guide you step by step while you stand at the appliance?",
+    "This can usually be fixed in a few minutes.",
   need_purchase_date:
     "This one needs a technician. To check your warranty first, please share the purchase invoice, or tell me the month and year you bought it.",
   book_free_visit:
