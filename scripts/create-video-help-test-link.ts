@@ -18,6 +18,7 @@ await createServiceTicket({
   likelyPart: "no_part",
   repairAction: "guided_repair_call",
   ticketStatus: "guided_repair_call",
+  repairSteps: [],
 });
 
 console.log(`Demo ticket: ${ticketId}`);
