@@ -57,6 +57,7 @@ describe("POST /service-manager-alerts", () => {
 
     expect(response.statusCode).toBe(400);
     expect(details).toContain("WhatsApp number with country code");
+    expect(details).toContain("not \\\"Fleming\\\"");
     expect(details).toContain("ticket ID like RP-");
     expect(saveContactFields).not.toHaveBeenCalled();
   });
