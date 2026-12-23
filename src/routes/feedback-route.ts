@@ -1,7 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import {
-  findServiceTicket,
   hasSameFaultWithin30Days,
   recordTicketFeedback,
   setTicketStatus,
@@ -9,12 +8,14 @@ import {
 import { findEscalationReasons } from "../domain/find-escalation-reasons.js";
 import { saveContactFields } from "../kipps/save-contact-fields.js";
 import { runTracedStep, type TraceContext } from "../traces/run-traced-step.js";
-import { ticketIdText } from "./request-fields.js";
+import { findCustomerTicket } from "../workflows/find-customer-ticket.js";
+import { lookupTicketIdText, optionalPhoneText } from "./request-fields.js";
 
 const noErrorCode = "none";
 
 const feedbackShape = z.object({
-  ticketId: ticketIdText,
+  ticketId: lookupTicketIdText,
+  customerPhone: optionalPhoneText,
   rating: z.coerce.number().int().min(1).max(5),
   isWorking: z.union([z.boolean(), z.enum(["true", "false"]).transform((value) => value === "true")]),
   comment: z.string().max(300).optional(),
@@ -23,12 +24,12 @@ const feedbackShape = z.object({
 export async function feedbackRoute(server: FastifyInstance): Promise<void> {
   server.post("/feedback", async (request) => {
     const feedback = feedbackShape.parse(request.body);
+    const ticket = await findCustomerTicket(feedback.ticketId, feedback.customerPhone);
     const trace: TraceContext = {
-      ticketId: feedback.ticketId,
+      ticketId: ticket.ticketId,
       agentName: "repairo_rating_flow",
       toolName: "submit_rating_form",
     };
-    const ticket = await findServiceTicket(feedback.ticketId);
     const feedbackComment = feedback.comment === undefined ? null : feedback.comment;
     await recordTicketFeedback(ticket.ticketId, feedback.rating, feedback.isWorking, feedbackComment);
 
