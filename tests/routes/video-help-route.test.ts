@@ -76,6 +76,18 @@ describe("video help", () => {
     expect(vi.mocked(createLiveSessionToken).mock.calls[0]?.[0]).toContain("MODE is top left.");
   });
 
+  it("starts video help with the general manual when the customer gave no model or code", async () => {
+    vi.mocked(findServiceTicket).mockResolvedValue({ ...ticket, model: "", errorCode: "none", errorCodeMeaning: "none" });
+
+    const response = await server.inject({ method: "POST", url: `/video-help/${freshLink()}/session` });
+
+    expect(response.statusCode).toBe(200);
+    expect(findManualSections).toHaveBeenCalledWith("air_conditioner", null);
+    const instructions = vi.mocked(createLiveSessionToken).mock.calls[0]?.[0];
+    expect(instructions).toContain("Model: not known");
+    expect(instructions).toContain("Error code: none given");
+  });
+
   it("refuses a session for an expired link", async () => {
     const response = await server.inject({ method: "POST", url: `/video-help/${expiredLink()}/session` });
     expect(response.statusCode).toBe(410);
