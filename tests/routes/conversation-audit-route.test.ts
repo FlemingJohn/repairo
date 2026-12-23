@@ -52,6 +52,15 @@ describe("POST /conversation-audits", () => {
     });
   });
 
+  it("accepts a null ticket ID from the workflow when the contact has no ticket", async () => {
+    vi.mocked(auditConversation).mockResolvedValue([]);
+
+    const response = await audit({ customerPhone: "+919677100001", ticketId: null, channel: "whatsapp" });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual({ channel: "whatsapp", needsReview: false, findings: [] });
+  });
+
   it("leaves a clean chat alone", async () => {
     vi.mocked(auditConversation).mockResolvedValue([]);
 
