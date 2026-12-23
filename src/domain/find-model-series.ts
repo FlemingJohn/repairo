@@ -1,7 +1,4 @@
-export function findModelSeries(applianceModel: string): string {
+export function findModelSeries(applianceModel: string): string | null {
   const leadingLetters = applianceModel.trim().match(/^[A-Za-z]+/);
-  if (leadingLetters === null) {
-    throw new Error(`Cannot find a model series in "${applianceModel}"`);
-  }
-  return leadingLetters[0].toUpperCase();
+  return leadingLetters === null ? null : leadingLetters[0].toUpperCase();
 }
