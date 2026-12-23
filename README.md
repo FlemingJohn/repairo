@@ -43,6 +43,74 @@ This is a full **SAVE → ACTION → FOLLOW-UP** workflow: every step updates th
 
 Repairo replies in the **same language and mix the customer uses** — Tamil, Hindi, Telugu, Kannada, Malayalam, Marathi, Bengali, Gujarati, Punjabi, Odia and more, English, or a natural mix such as Tamil + English or Hindi + English (Tanglish / Hinglish). It writes native script when the customer does, English letters when they type that way, and replies with a voice note when the customer sends one. The voice agent switches language mid-call to match the caller.
 
+### See it working
+
+Real screenshots from one customer's chat: an AC remote problem, solved in Tamil.
+
+#### 1. Report on WhatsApp · Kipps WhatsApp agent + Gemini reasoning
+
+<table>
+  <tr>
+    <td align="center" width="33%"><img src="docs/screenshots/welcome.jpg" alt="The customer says Hi and Repairo greets them with three choices"></td>
+    <td align="center" width="33%"><img src="docs/screenshots/problem-still-checking.jpg" alt="The customer names the appliance and the problem, and Repairo replies that it is still checking"></td>
+    <td align="center" width="33%"><img src="docs/screenshots/diagnosis-link.jpg" alt="Repairo finds the issue is fixable, offers five ways to fix it, and sends the live video help link"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Just say Hi</b><br>Greeting with three choices</td>
+    <td align="center"><b>Describe it</b><br>"Still checking" instead of a timeout</td>
+    <td align="center"><b>Diagnosis</b><br>Five ways to fix it, picks video help</td>
+  </tr>
+</table>
+
+#### 2. Live video help · Gemini Live, in Tamil
+
+<table>
+  <tr>
+    <td align="center" width="25%"><img src="docs/screenshots/video-help-start.jpg" alt="The live video help start page"></td>
+    <td align="center" width="25%"><img src="docs/screenshots/video-help-power.jpg" alt="Gemini Live marks the power button on the camera view"></td>
+    <td align="center" width="25%"><img src="docs/screenshots/video-help.jpg" alt="Gemini Live marks the main control buttons on the camera view"></td>
+    <td align="center" width="25%"><img src="docs/screenshots/video-help-timer.jpg" alt="Gemini Live points out the timer buttons when the customer asks"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>One tap</b><br>Opens the camera page</td>
+    <td align="center"><b>Power button</b><br>Recognises the Panasonic remote</td>
+    <td align="center"><b>Main controls</b><br>Marked when the customer asks</td>
+    <td align="center"><b>Timer buttons</b><br>Answers follow-up questions</td>
+  </tr>
+</table>
+
+#### 3. Marked photo · Gemini vision
+
+<table>
+  <tr>
+    <td align="center" width="25%"><img src="docs/screenshots/photo-camera.jpg" alt="The customer takes a photo of the remote in WhatsApp"></td>
+    <td align="center" width="25%"><img src="docs/screenshots/photo-marking.jpg" alt="The photo help page shows a loader while Gemini marks the photo"></td>
+    <td align="center" width="25%"><img src="docs/screenshots/photo-step-marked.jpg" alt="Step 3 of 3 with the power button circled on the customer's own photo"></td>
+    <td align="center" width="25%"><img src="docs/screenshots/photo-did-it-work.jpg" alt="The page asks whether the fix worked"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Send a photo</b><br>Straight from WhatsApp</td>
+    <td align="center"><b>Marking</b><br>About 15 seconds, no timeout</td>
+    <td align="center"><b>Step by step</b><br>Each step drawn on their photo</td>
+    <td align="center"><b>Did it work?</b><br>Fixed, or try another way</td>
+  </tr>
+</table>
+
+#### 4. Voice call · Kipps workflow + Kipps voice agent
+
+<table>
+  <tr>
+    <td align="center" width="33%"><img src="docs/screenshots/call-request.jpg" alt="The customer picks a voice call and Repairo confirms a call is coming"></td>
+    <td align="center" width="33%"><img src="docs/screenshots/call-incoming.jpg" alt="The Kipps workflow calls the customer"></td>
+    <td align="center" width="33%"><img src="docs/screenshots/voice-call.jpg" alt="The customer is on the call with the Kipps voice agent"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Still stuck?</b><br>Picks 4, a call is on the way</td>
+    <td align="center"><b>Incoming call</b><br>Placed by the Kipps workflow</td>
+    <td align="center"><b>On the call</b><br>Guided in Tamil until it works</td>
+  </tr>
+</table>
+
 ## Architecture & Flow
 
 <p align="center">
