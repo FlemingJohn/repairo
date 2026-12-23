@@ -170,6 +170,23 @@ describe("POST /issue-reports", () => {
     expect(savePhotoForMarking).toHaveBeenCalledWith(expect.anything(), "air_conditioner", { mimeType: "image/jpeg", base64: "cGhvdG8=" }, remoteSteps);
   });
 
+  it("gives the saved diagnosis without thinking again when the agent repeats the same problem", async () => {
+    const remoteSteps = [{ instruction: "Press the ON/OFF button", label: "Power button", box: null, point: null }];
+    vi.mocked(findTicketStillBeingDiagnosed).mockResolvedValue({
+      ticketId: "RP-7",
+      applianceType: "air_conditioner",
+      problemDescription: acNotCooling.problemDescription,
+      warrantyStatus: null,
+      repairSteps: remoteSteps,
+    } as unknown as Awaited<ReturnType<typeof findTicketStillBeingDiagnosed>>);
+
+    const response = await reportIssue(acNotCooling);
+
+    expect(response.json()).toMatchObject({ ticketId: "RP-7", action: "guided_repair_call", steps: remoteSteps, markedHelpUrl: null });
+    expect(reasonAboutIssue).not.toHaveBeenCalled();
+    expect(savePhotoForMarking).not.toHaveBeenCalled();
+  });
+
   it("diagnoses again with the new photo when the customer describes a different problem", async () => {
     vi.mocked(findTicketStillBeingDiagnosed).mockResolvedValue({
       ticketId: "RP-7",
