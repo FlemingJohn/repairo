@@ -35,7 +35,7 @@ export const phoneText = z.string().transform((text, context) => {
   if (digitCount < 10 || digitCount > 15) {
     context.addIssue({
       code: z.ZodIssueCode.custom,
-      message: "Use the customer's WhatsApp number with country code, for example 919677163971, not a name",
+      message: `Use the customer's WhatsApp number with country code, for example 919677163971, not "${text}"`,
     });
     return z.NEVER;
   }
