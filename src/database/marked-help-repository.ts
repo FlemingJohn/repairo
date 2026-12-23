@@ -39,6 +39,16 @@ export async function saveMarkedSteps(token: string, steps: RepairStep[]): Promi
   `;
 }
 
+export async function findLatestMarkedHelpToken(ticketId: string, notOlderThanDays: number): Promise<string | null> {
+  const rows = await database<{ token: string }[]>`
+    select token from marked_help
+    where ticket_id = ${ticketId} and created_at > now() - make_interval(days => ${notOlderThanDays})
+    order by created_at desc
+    limit 1
+  `;
+  return rows[0]?.token ?? null;
+}
+
 export async function findMarkedHelp(token: string): Promise<MarkedHelp | null> {
   const rows = await database<MarkedHelpRow[]>`
     select token, ticket_id, appliance_type, photo_jpeg, steps, marked_at, created_at
