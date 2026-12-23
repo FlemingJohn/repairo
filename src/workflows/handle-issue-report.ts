@@ -36,8 +36,9 @@ function isSameProblem(ticket: ServiceTicket, issueReport: IssueReport): boolean
   return sameProblemText(ticket.problemDescription) === sameProblemText(issueReport.problemDescription);
 }
 
-async function offerPhotoHelpForDiagnosedTicket(trace: TraceContext, ticket: ServiceTicket, photo: FetchedMedia) {
-  const markedHelpUrl = await savePhotoForMarking(trace, ticket.applianceType, photo, ticket.repairSteps);
+async function offerSavedDiagnosis(trace: TraceContext, ticket: ServiceTicket, photo: FetchedMedia | undefined) {
+  const markedHelpUrl =
+    photo === undefined ? null : await savePhotoForMarking(trace, ticket.applianceType, photo, ticket.repairSteps);
   return {
     ticketId: ticket.ticketId,
     action: "guided_repair_call" as const,
@@ -72,13 +73,12 @@ export async function handleIssueReport(issueReport: IssueReport, toolName: stri
   ]);
   const photo = findNewestPhoto(media);
 
-  const isPhotoForDiagnosedTicket =
+  const isAlreadyDiagnosed =
     ticketBeingDiagnosed !== null &&
     ticketBeingDiagnosed.repairSteps.length > 0 &&
-    isSameProblem(ticketBeingDiagnosed, issueReport) &&
-    photo !== undefined;
-  if (isPhotoForDiagnosedTicket) {
-    return offerPhotoHelpForDiagnosedTicket(trace, ticketBeingDiagnosed, photo);
+    isSameProblem(ticketBeingDiagnosed, issueReport);
+  if (isAlreadyDiagnosed) {
+    return offerSavedDiagnosis(trace, ticketBeingDiagnosed, photo);
   }
 
   const reasoning = await runTracedStep(trace, "gemini_reasoning", issueReport, () =>
