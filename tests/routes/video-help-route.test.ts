@@ -86,6 +86,8 @@ describe("video help", () => {
     const instructions = vi.mocked(createLiveSessionToken).mock.calls[0]?.[0];
     expect(instructions).toContain("Model: not known");
     expect(instructions).toContain("Error code: none given");
+    expect(instructions).toContain("Read the buttons, labels and\n  symbols you can actually see on the camera");
+    expect(instructions).toContain("Never end the help on your own");
   });
 
   it("refuses a session for an expired link", async () => {
