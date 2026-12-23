@@ -22,6 +22,9 @@ const notGivenAnswers = [
 ];
 
 function treatNotGivenAsMissing(value: unknown): unknown {
+  if (value === null) {
+    return undefined;
+  }
   const isNotGiven = typeof value === "string" && notGivenAnswers.includes(value.trim().toLowerCase());
   return isNotGiven ? undefined : value;
 }
