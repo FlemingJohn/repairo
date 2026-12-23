@@ -4,7 +4,7 @@ export type FetchedMedia = {
 };
 
 const maxMediaBytes = 20 * 1024 * 1024;
-const allowedMediaPrefixes = ["image/", "video/", "application/pdf"];
+const allowedMediaPrefixes = ["image/", "video/", "audio/", "application/pdf"];
 
 function isAllowedMedia(mimeType: string): boolean {
   return allowedMediaPrefixes.some((prefix) => mimeType.startsWith(prefix));
@@ -24,7 +24,7 @@ export async function fetchMedia(urls: string[]): Promise<FetchedMedia[]> {
     const contentType = response.headers.get("content-type") ?? "application/octet-stream";
     const mimeType = contentType.split(";")[0]?.trim() ?? "application/octet-stream";
     if (!isAllowedMedia(mimeType)) {
-      throw new Error(`Media type ${mimeType} is not an image, video or PDF for ${url}`);
+      throw new Error(`Media type ${mimeType} is not an image, video, voice note or PDF for ${url}`);
     }
     media.push({ mimeType, base64: buffer.toString("base64") });
   }
