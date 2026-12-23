@@ -6,6 +6,7 @@ const notFixedReply = "Photo help did not fix it";
 const page = {
   progressText: document.getElementById("progress-text"),
   progressBar: document.getElementById("progress-bar"),
+  loadingPanel: document.getElementById("loading-panel"),
   stepPanel: document.getElementById("step-panel"),
   donePanel: document.getElementById("done-panel"),
   errorPanel: document.getElementById("error-panel"),
@@ -33,7 +34,7 @@ function whatsappLink(reply) {
 }
 
 function showPanel(panelToShow) {
-  for (const panel of [page.stepPanel, page.donePanel, page.errorPanel]) {
+  for (const panel of [page.loadingPanel, page.stepPanel, page.donePanel, page.errorPanel]) {
     panel.classList.toggle("hidden", panel !== panelToShow);
   }
 }
@@ -96,10 +97,20 @@ function openFromAddress() {
   renderStep();
 }
 
+function showLoading() {
+  page.progressText.textContent = "Marking your photo";
+  showPanel(page.loadingPanel);
+}
+
 async function startHelp() {
+  showLoading();
   const response = await fetch(dataUrl);
-  if (!response.ok) {
+  if (response.status === 410) {
     showError("This photo help link has expired. Please send your photo again in your Repairo WhatsApp chat.");
+    return;
+  }
+  if (!response.ok) {
+    showError("We could not mark your photo this time. Go back to WhatsApp and choose step-by-step text or live video help.");
     return;
   }
   const data = await response.json();
