@@ -1,10 +1,18 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FastifyInstance } from "fastify";
 import { reasonAboutIssue } from "../../src/ai/reason-about-issue.js";
-import { createServiceTicket, hasSameFaultWithin30Days } from "../../src/database/service-tickets-repository.js";
+import {
+  createServiceTicket,
+  findTicketStillBeingDiagnosed,
+  hasSameFaultWithin30Days,
+  updateServiceTicketDiagnosis,
+} from "../../src/database/service-tickets-repository.js";
 import { findSparePart, listSparePartChoices } from "../../src/database/spare-parts-repository.js";
 import { findTechnicianForAppliance } from "../../src/database/technicians-repository.js";
+import { readRecentCustomerMedia } from "../../src/kipps/read-recent-customer-media.js";
 import { saveContactFields } from "../../src/kipps/save-contact-fields.js";
+import { fetchMedia } from "../../src/media/fetch-media.js";
+import { savePhotoForMarking } from "../../src/workflows/save-photo-for-marking.js";
 import { createPaymentLink } from "../../src/payments/create-payment-link.js";
 import { startTestServer, testApiKeyHeader } from "../helpers/start-test-server.js";
 
@@ -12,7 +20,9 @@ vi.mock("../../src/database/agent-traces-repository.js", () => ({ recordAgentTra
 vi.mock("../../src/ai/reason-about-issue.js", () => ({ reasonAboutIssue: vi.fn() }));
 vi.mock("../../src/database/service-tickets-repository.js", () => ({
   createServiceTicket: vi.fn(),
+  findTicketStillBeingDiagnosed: vi.fn(),
   hasSameFaultWithin30Days: vi.fn(),
+  updateServiceTicketDiagnosis: vi.fn(),
   assignTechnician: vi.fn(),
   recordPaymentLink: vi.fn(),
 }));
@@ -22,6 +32,17 @@ vi.mock("../../src/database/spare-parts-repository.js", () => ({
 }));
 vi.mock("../../src/database/technicians-repository.js", () => ({ findTechnicianForAppliance: vi.fn() }));
 vi.mock("../../src/kipps/save-contact-fields.js", () => ({ saveContactFields: vi.fn() }));
+vi.mock("../../src/kipps/read-recent-customer-media.js", () => ({ readRecentCustomerMedia: vi.fn() }));
+vi.mock("../../src/media/fetch-media.js", () => ({ fetchMedia: vi.fn() }));
+vi.mock("../../src/database/issue-diagnoses-repository.js", () => ({
+  findIssueDiagnosis: vi.fn(),
+  findUndeliveredDiagnosis: vi.fn(async () => null),
+  markDiagnosisDelivered: vi.fn(),
+  saveDiagnosisFailure: vi.fn(),
+  saveDiagnosisResult: vi.fn(),
+  startIssueDiagnosis: vi.fn(async () => 1),
+}));
+vi.mock("../../src/workflows/save-photo-for-marking.js", () => ({ savePhotoForMarking: vi.fn() }));
 vi.mock("../../src/payments/create-payment-link.js", () => ({ createPaymentLink: vi.fn() }));
 
 const acNotCooling = {
@@ -54,6 +75,10 @@ afterAll(async () => {
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(hasSameFaultWithin30Days).mockResolvedValue(false);
+  vi.mocked(findTicketStillBeingDiagnosed).mockResolvedValue(null);
+  vi.mocked(readRecentCustomerMedia).mockResolvedValue([]);
+  vi.mocked(fetchMedia).mockResolvedValue([]);
+  vi.mocked(savePhotoForMarking).mockResolvedValue("https://repairo.test/marked-help/token-1");
   vi.mocked(listSparePartChoices).mockResolvedValue({ no_part: "No spare part is needed", temperature_sensor: "Temperature sensor" });
 });
 
@@ -92,10 +117,92 @@ describe("POST /issue-reports", () => {
     expect(response.statusCode).toBe(200);
     expect(response.json().action).toBe("guided_repair_call");
     expect(reasonAboutIssue).toHaveBeenCalledWith(
-      expect.objectContaining({ applianceType: "air_conditioner", purchaseDate: null, errorCode: "none", mediaUrls: [] }),
+      expect.objectContaining({ applianceType: "air_conditioner", purchaseDate: null, errorCode: "none" }),
       expect.anything(),
       expect.anything(),
     );
+  });
+
+  it("reads the customer's photos from the Kipps chat and ignores a link the agent made up", async () => {
+    vi.mocked(reasonAboutIssue).mockResolvedValue({ outcome: "fixable_now", likelyPart: null, steps: [], reason: "remote batteries" });
+
+    const response = await reportIssue({
+      ...acNotCooling,
+      mediaUrls: "https://repairo.example/uploads/panasonic-remote.jpg",
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(readRecentCustomerMedia).toHaveBeenCalledWith("+910000000001", expect.any(Date));
+    expect(reasonAboutIssue).toHaveBeenCalledWith(expect.anything(), expect.anything(), []);
+  });
+
+  it("keeps one ticket while the same appliance is still being diagnosed", async () => {
+    vi.mocked(findTicketStillBeingDiagnosed).mockResolvedValue({ ticketId: "RP-7", repairSteps: [] } as unknown as Awaited<ReturnType<typeof findTicketStillBeingDiagnosed>>);
+    vi.mocked(reasonAboutIssue).mockResolvedValue({ outcome: "fixable_now", likelyPart: null, steps: [], reason: "remote batteries" });
+
+    const response = await reportIssue(acNotCooling);
+
+    expect(response.json().ticketId).toBe("RP-7");
+    expect(updateServiceTicketDiagnosis).toHaveBeenCalledWith(expect.objectContaining({ ticketId: "RP-7", ticketStatus: "guided_repair_call" }));
+    expect(createServiceTicket).not.toHaveBeenCalled();
+  });
+
+  it("answers a photo sent after the diagnosis at once, without diagnosing again", async () => {
+    const remoteSteps = [{ instruction: "Press the ON/OFF button", label: "Power button", box: null, point: null }];
+    vi.mocked(findTicketStillBeingDiagnosed).mockResolvedValue({
+      ticketId: "RP-7",
+      applianceType: "air_conditioner",
+      problemDescription: acNotCooling.problemDescription,
+      warrantyStatus: null,
+      repairSteps: remoteSteps,
+    } as unknown as Awaited<ReturnType<typeof findTicketStillBeingDiagnosed>>);
+    vi.mocked(fetchMedia).mockResolvedValue([{ mimeType: "image/jpeg", base64: "cGhvdG8=" }]);
+
+    const response = await reportIssue(acNotCooling);
+
+    expect(response.json()).toMatchObject({
+      ticketId: "RP-7",
+      action: "guided_repair_call",
+      steps: remoteSteps,
+      markedHelpUrl: "https://repairo.test/marked-help/token-1",
+    });
+    expect(reasonAboutIssue).not.toHaveBeenCalled();
+    expect(savePhotoForMarking).toHaveBeenCalledWith(expect.anything(), "air_conditioner", { mimeType: "image/jpeg", base64: "cGhvdG8=" }, remoteSteps);
+  });
+
+  it("diagnoses again with the new photo when the customer describes a different problem", async () => {
+    vi.mocked(findTicketStillBeingDiagnosed).mockResolvedValue({
+      ticketId: "RP-7",
+      applianceType: "air_conditioner",
+      problemDescription: "I dont know how to use my AC remote",
+      warrantyStatus: null,
+      repairSteps: [{ instruction: "Press the ON/OFF button", label: "Power button", box: null, point: null }],
+    } as unknown as Awaited<ReturnType<typeof findTicketStillBeingDiagnosed>>);
+    vi.mocked(fetchMedia).mockResolvedValue([{ mimeType: "image/jpeg", base64: "bGVhaw==" }]);
+    vi.mocked(reasonAboutIssue).mockResolvedValue({ outcome: "dangerous", likelyPart: null, steps: [], reason: "water near wiring" });
+
+    const response = await reportIssue({ ...acNotCooling, problemDescription: "Now water is leaking near the plug" });
+
+    expect(reasonAboutIssue).toHaveBeenCalled();
+    expect(response.json()).toMatchObject({ ticketId: "RP-7", action: "urgent_safety_escalation" });
+    expect(savePhotoForMarking).not.toHaveBeenCalled();
+  });
+
+  it("marks the newest photo when the customer sent more than one", async () => {
+    vi.mocked(reasonAboutIssue).mockResolvedValue({
+      outcome: "fixable_now",
+      likelyPart: null,
+      steps: [{ instruction: "Clean the filter", label: "Air filter", box: null, point: null }],
+      reason: "dusty filter",
+    });
+    vi.mocked(fetchMedia).mockResolvedValue([
+      { mimeType: "image/jpeg", base64: "b2xkZXI=" },
+      { mimeType: "image/jpeg", base64: "bmV3ZXN0" },
+    ]);
+
+    await reportIssue(acNotCooling);
+
+    expect(savePhotoForMarking).toHaveBeenCalledWith(expect.anything(), "air_conditioner", { mimeType: "image/jpeg", base64: "bmV3ZXN0" }, expect.anything());
   });
 
   it("reads a purchase month and year as the first of that month", async () => {
