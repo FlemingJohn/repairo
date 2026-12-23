@@ -8,6 +8,12 @@
   and sends a technician with the right part only when one is truly needed.
 </p>
 
+<p align="center">
+  <a href="https://youtu.be/sZHCKQQJUxE"><img src="https://img.youtube.com/vi/sZHCKQQJUxE/maxresdefault.jpg" alt="Watch the Repairo demo on YouTube" width="80%"></a>
+  <br>
+  <b><a href="https://youtu.be/sZHCKQQJUxE">▶ Watch the demo video</a></b>
+</p>
+
 ---
 
 ## Problem Statement
