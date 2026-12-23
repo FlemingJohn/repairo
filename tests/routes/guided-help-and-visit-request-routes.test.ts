@@ -9,7 +9,9 @@ import {
 } from "../../src/database/service-tickets-repository.js";
 import { findSparePart } from "../../src/database/spare-parts-repository.js";
 import { findTechnicianForAppliance } from "../../src/database/technicians-repository.js";
+import { findLatestMarkedHelpToken } from "../../src/database/marked-help-repository.js";
 import { saveContactFields } from "../../src/kipps/save-contact-fields.js";
+import { createShortLink } from "../../src/links/create-short-link.js";
 import { createPaymentLink } from "../../src/payments/create-payment-link.js";
 import { startTestServer, testApiKeyHeader } from "../helpers/start-test-server.js";
 
@@ -27,6 +29,8 @@ vi.mock("../../src/database/spare-parts-repository.js", () => ({ findSparePart: 
 vi.mock("../../src/database/technicians-repository.js", () => ({ findTechnicianForAppliance: vi.fn() }));
 vi.mock("../../src/kipps/save-contact-fields.js", () => ({ saveContactFields: vi.fn() }));
 vi.mock("../../src/payments/create-payment-link.js", () => ({ createPaymentLink: vi.fn() }));
+vi.mock("../../src/links/create-short-link.js", () => ({ createShortLink: vi.fn() }));
+vi.mock("../../src/database/marked-help-repository.js", () => ({ findLatestMarkedHelpToken: vi.fn() }));
 
 const guidedTicket = {
   ticketId: "RP-9",
@@ -40,6 +44,10 @@ const guidedTicket = {
   likelyPart: null,
   repairAction: "guided_repair_call",
   ticketStatus: "guided_not_fixed",
+  repairSteps: [
+    { instruction: "Press the ON/OFF button on the remote", label: "Power button", box: null, point: null },
+    { instruction: "Press MODE until the snowflake shows", label: "Cool mode", box: null, point: null },
+  ],
   createdAt: new Date(),
 } as Awaited<ReturnType<typeof findServiceTicket>>;
 
@@ -58,6 +66,8 @@ beforeEach(() => {
   vi.mocked(findOptionalServiceTicket).mockImplementation((ticketId) => findServiceTicket(ticketId));
   vi.mocked(findServiceTicket).mockResolvedValue(guidedTicket);
   vi.mocked(findTechnicianForAppliance).mockResolvedValue({ id: 1, name: "Karthik", phone: "+910000000099" });
+  vi.mocked(createShortLink).mockResolvedValue("https://repairo.test/h/abc123");
+  vi.mocked(findLatestMarkedHelpToken).mockResolvedValue(null);
 });
 
 function post(url: string, body: object) {
@@ -75,7 +85,15 @@ describe("POST /guided-help-choices", () => {
 
     const response = await post("/guided-help-choices", { ticketId: "RP-9", mode: "voice call" });
 
-    expect(response.json()).toEqual({ ticketId: "RP-9", mode: "call", available: true, ticketStatus: "guided_call_started" });
+    expect(response.json()).toEqual({
+      ticketId: "RP-9",
+      mode: "call",
+      available: true,
+      ticketStatus: "guided_call_started",
+      steps: [],
+      linkForCustomer: null,
+      messageForCustomer: "You will get a call from us in a minute. Please keep your phone near the appliance.",
+    });
     expect(setTicketStatus).toHaveBeenCalledWith("RP-9", "guided_call_started");
     expect(saveContactFields).toHaveBeenCalledWith("+919600000001", {
       ticket_id: "RP-9",
@@ -105,6 +123,45 @@ describe("POST /guided-help-choices", () => {
     expect(response.statusCode).toBe(404);
     expect(response.json().error).toContain("Call report_issue first");
     expect(setTicketStatus).not.toHaveBeenCalled();
+  });
+
+  it("gives the exact video link and message, so the agent never writes a link itself", async () => {
+    const response = await post("/guided-help-choices", { ticketId: "RP-9", customerPhone: "919600000001", mode: "video" });
+
+    expect(response.json()).toMatchObject({
+      mode: "video",
+      linkForCustomer: "https://repairo.test/h/abc123",
+      messageForCustomer: "Open this link and point your camera at the appliance: https://repairo.test/h/abc123\nWhen you finish, tap Back to WhatsApp.",
+    });
+    expect(vi.mocked(createShortLink).mock.calls[0]?.[0]).toContain("/video-help/RP-9.");
+  });
+
+  it("asks for a photo when photo help is picked before any photo was sent", async () => {
+    const response = await post("/guided-help-choices", { ticketId: "RP-9", customerPhone: "919600000001", mode: "marked photo" });
+
+    expect(response.json()).toMatchObject({ mode: "marked_photo", needsPhoto: true, linkForCustomer: null });
+    expect(response.json().messageForCustomer).toContain("send me a photo");
+    expect(setTicketStatus).not.toHaveBeenCalled();
+  });
+
+  it("gives the marked photo link when the customer's photo is saved", async () => {
+    vi.mocked(findLatestMarkedHelpToken).mockResolvedValue("2e3c9e05-dee1-4650-b485-9587af55dcad");
+
+    const response = await post("/guided-help-choices", { ticketId: "RP-9", customerPhone: "919600000001", mode: "marked_photo" });
+
+    expect(response.json()).toMatchObject({ mode: "marked_photo", linkForCustomer: "https://repairo.test/h/abc123" });
+    expect(vi.mocked(createShortLink).mock.calls[0]?.[0]).toContain("/marked-help/2e3c9e05-dee1-4650-b485-9587af55dcad");
+    expect(setTicketStatus).toHaveBeenCalledWith("RP-9", "guided_marked_photo");
+  });
+
+  it("gives the saved text steps for step-by-step help", async () => {
+    const response = await post("/guided-help-choices", { ticketId: "RP-9", customerPhone: "919600000001", mode: "text" });
+
+    expect(response.json()).toMatchObject({
+      mode: "text",
+      steps: ["Press the ON/OFF button on the remote", "Press MODE until the snowflake shows"],
+      linkForCustomer: null,
+    });
   });
 
   it("does not start a voice call outside calling hours and says when calls are available", async () => {
