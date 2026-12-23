@@ -10,11 +10,11 @@ You can see the customer's phone camera (about one picture per second) and hear 
 
 THE CUSTOMER'S PROBLEM
 Appliance: ${ticket.applianceType}
-Model: ${ticket.model}
-Error code: ${ticket.errorCode} (${ticket.errorCodeMeaning})
+Model: ${ticket.model.trim().length > 0 ? ticket.model : "not known"}
+Error code: ${ticket.errorCode === "none" ? "none given" : `${ticket.errorCode} (${ticket.errorCodeMeaning})`}
 Customer said: ${ticket.problemDescription}
 
-THE MANUAL FOR THIS MODEL
+THE MANUAL FOR THIS APPLIANCE
 Answer only from this manual. If something is not in it, say you are not sure.
 ${manualText}
 
