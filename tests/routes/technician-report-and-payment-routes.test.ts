@@ -2,6 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import type { FastifyInstance } from "fastify";
 import { readTechnicianReport } from "../../src/ai/read-technician-report.js";
 import {
+  findOptionalServiceTicket,
   findServiceTicket,
   recordPaymentTiming,
   recordTicketResolution,
@@ -18,6 +19,8 @@ import { startTestServer, testApiKeyHeader } from "../helpers/start-test-server.
 vi.mock("../../src/database/agent-traces-repository.js", () => ({ recordAgentTrace: vi.fn() }));
 vi.mock("../../src/database/service-tickets-repository.js", () => ({
   findServiceTicket: vi.fn(),
+  findOptionalServiceTicket: vi.fn(),
+  findLatestOpenTicket: vi.fn(),
   setTicketStatus: vi.fn(),
   recordTicketResolution: vi.fn(),
   recordWarrantyStatus: vi.fn(),
@@ -47,6 +50,7 @@ const bookedVisit: ServiceTicket = {
   paymentTiming: "after_repair",
   paymentStatus: null,
   paymentLinkUrl: null,
+  repairSteps: [],
   createdAt: new Date(),
 };
 
@@ -69,6 +73,7 @@ afterAll(async () => {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(findOptionalServiceTicket).mockImplementation((ticketId) => findServiceTicket(ticketId));
   vi.mocked(findServiceTicket).mockResolvedValue(bookedVisit);
   vi.mocked(findTechnicianById).mockResolvedValue({ id: 1, name: "Karthik", phone: "+919566200001" });
   vi.mocked(listSparePartChoices).mockResolvedValue({ no_part: "No spare part is needed", temperature_sensor: "Temperature sensor" });
