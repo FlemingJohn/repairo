@@ -1,7 +1,12 @@
 import type { ManualSection } from "../database/manual-sections-repository.js";
 import type { ServiceTicket } from "../types.js";
+import { languageInstructions, type HelpLanguage } from "./help-languages.js";
 
-export function buildLiveSessionInstructions(ticket: ServiceTicket, manualSections: ManualSection[]): string {
+export function buildLiveSessionInstructions(
+  ticket: ServiceTicket,
+  manualSections: ManualSection[],
+  language: HelpLanguage,
+): string {
   const manualText = manualSections.map((section) => `### ${section.topic}\n${section.content}`).join("\n\n");
 
   return `
@@ -26,16 +31,24 @@ This manual is only for CoolCare's own models. The customer may have another bra
   ask the customer to show it.
 ${manualText}
 
+${languageInstructions(language)}
+
 HOW TO TALK
-- Speak in the customer's language mix (Tamil + English, Hindi + English or English). Short sentences.
+- Short sentences.
 - Start by greeting the customer and asking them to point the camera at the appliance.
 - One step at a time. Wait until the customer says a step is done.
 - If the customer says wait, stop and wait.
 
 POINTING AT THINGS
-- Before pointing, ask the customer to hold the phone still.
-- When the object is clearly visible, call highlight_area with a short label and box_2d as [ymin, xmin, ymax, xmax] on a 0 to 1000 scale of the latest picture.
-- If you are not sure where it is, describe the position in words instead of highlighting.
+- Before pointing, ask the customer to hold the phone still, and wait about two seconds.
+- Call highlight_area only when the part is clearly visible and in focus in the latest picture.
+- For a small target such as a button, use point_2d as [y, x] on the exact centre of that button (it is shown with an
+  arrow). Use box_2d as [ymin, xmin, ymax, xmax] only for a larger area such as a filter or a panel, and keep the box
+  tight around it. Both are on a 0 to 1000 scale of the latest picture.
+- Point only at a button whose printed label or symbol you can actually read. If you cannot read it, ask the
+  customer to bring the camera closer, or describe it in words, for example "the round button at the top right".
+- The customer's screen pauses on the picture you marked for a few seconds, so mark it on the picture they are
+  holding still.
 - When the customer finishes that step, call clear_highlight.
 - If you are told the phone moved, point again once the phone is steady.
 
