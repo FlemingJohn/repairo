@@ -1,21 +1,9 @@
 import type { TranscriptLine } from "../ai/audit-conversation.js";
-import { environmentVariables } from "../config/environment-variables.js";
-import { sendKippsRequest } from "./send-kipps-request.js";
-
-type KippsMessage = { role: string; content: string | null };
-
-type KippsConversation = { phone_number: string; messages: KippsMessage[] };
+import { findWhatsappConversation } from "./find-whatsapp-conversation.js";
 
 export async function readRecentWhatsappMessages(customerPhone: string): Promise<TranscriptLine[]> {
-  const phoneDigits = customerPhone.replace(/\D/g, "");
-  const url =
-    `${environmentVariables.kippsApiBaseUrl}/integrations/whatsapp-conversation-by-number/` +
-    `?agent=${environmentVariables.kippsWhatsappAgentId}&search=${phoneDigits}`;
-  const response = (await sendKippsRequest(url, "GET")) as KippsConversation[] | { results: KippsConversation[] };
-  const conversations = Array.isArray(response) ? response : response.results;
-
-  const conversation = conversations.find((candidate) => candidate.phone_number.replace(/\D/g, "") === phoneDigits);
-  if (conversation === undefined) {
+  const conversation = await findWhatsappConversation(customerPhone);
+  if (conversation === null) {
     throw new Error(`No WhatsApp conversation found for ${customerPhone}`);
   }
 
