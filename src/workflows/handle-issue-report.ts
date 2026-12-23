@@ -17,6 +17,7 @@ import { saveContactFields } from "../kipps/save-contact-fields.js";
 import { fetchMedia, type FetchedMedia } from "../media/fetch-media.js";
 import { runTracedStep, type TraceContext } from "../traces/run-traced-step.js";
 import type { IssueReport, ServiceTicket } from "../types.js";
+import { createShortLink } from "../links/create-short-link.js";
 import { createVideoHelpUrl } from "../video-help/video-help-url.js";
 import { confirmTechnicianVisit } from "./confirm-technician-visit.js";
 import { planTechnicianVisit } from "./plan-technician-visit.js";
@@ -47,7 +48,7 @@ async function offerSavedDiagnosis(trace: TraceContext, ticket: ServiceTicket, p
     outcome: "fixable_now" as const,
     steps: ticket.repairSteps,
     technicianVisit: null,
-    videoHelpUrl: createVideoHelpUrl(ticket.ticketId),
+    videoHelpUrl: await createShortLink(createVideoHelpUrl(ticket.ticketId)),
     markedHelpUrl,
     expertCallbackText: expertCallbackText(new Date()),
     messageForCustomer: customerMessageForAction.guided_repair_call,
@@ -160,7 +161,7 @@ export async function handleIssueReport(issueReport: IssueReport, toolName: stri
     }),
   );
 
-  const videoHelpUrl = action === "guided_repair_call" ? createVideoHelpUrl(trace.ticketId) : null;
+  const videoHelpUrl = action === "guided_repair_call" ? await createShortLink(createVideoHelpUrl(trace.ticketId)) : null;
   const canMarkPhoto = action === "guided_repair_call" && reasoning.steps.length > 0 && photo !== undefined;
 
   const [technicianVisit, markedHelpUrl] = await Promise.all([
