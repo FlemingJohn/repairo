@@ -2,11 +2,13 @@ import type {
   ApplianceType,
   NewServiceTicket,
   PaymentTiming,
+  RepairStep,
   ServiceTicket,
   TicketStatus,
   VisitSlot,
   WarrantyStatus,
 } from "../types.js";
+import { finishedTicketStatuses, ticketStatusesStillBeingDiagnosed } from "../domain/ticket-stages.js";
 import { database } from "./database-connection.js";
 
 type ServiceTicketRow = {
@@ -25,6 +27,7 @@ type ServiceTicketRow = {
   payment_timing: ServiceTicket["paymentTiming"];
   payment_status: ServiceTicket["paymentStatus"];
   payment_link_url: string | null;
+  repair_steps: RepairStep[];
   created_at: Date;
 };
 
@@ -45,6 +48,7 @@ function toServiceTicket(row: ServiceTicketRow): ServiceTicket {
     paymentTiming: row.payment_timing,
     paymentStatus: row.payment_status,
     paymentLinkUrl: row.payment_link_url,
+    repairSteps: row.repair_steps,
     createdAt: row.created_at,
   };
 }
@@ -53,13 +57,66 @@ export async function createServiceTicket(ticket: NewServiceTicket): Promise<voi
   await database`
     insert into service_tickets (
       ticket_id, customer_phone, appliance_type, model, error_code, error_code_meaning,
-      problem_description, warranty_status, likely_part, repair_action, ticket_status
+      problem_description, warranty_status, likely_part, repair_action, ticket_status, repair_steps
     ) values (
       ${ticket.ticketId}, ${ticket.customerPhone}, ${ticket.applianceType}, ${ticket.model},
       ${ticket.errorCode}, ${ticket.errorCodeMeaning}, ${ticket.problemDescription},
-      ${ticket.warrantyStatus}, ${ticket.likelyPart}, ${ticket.repairAction}, ${ticket.ticketStatus}
+      ${ticket.warrantyStatus}, ${ticket.likelyPart}, ${ticket.repairAction}, ${ticket.ticketStatus},
+      ${database.json(ticket.repairSteps)}
     )
   `;
+}
+
+export async function updateServiceTicketDiagnosis(ticket: NewServiceTicket): Promise<void> {
+  await database`
+    update service_tickets set
+      model = ${ticket.model},
+      error_code = ${ticket.errorCode},
+      error_code_meaning = ${ticket.errorCodeMeaning},
+      problem_description = ${ticket.problemDescription},
+      warranty_status = ${ticket.warrantyStatus},
+      likely_part = ${ticket.likelyPart},
+      repair_action = ${ticket.repairAction},
+      ticket_status = ${ticket.ticketStatus},
+      repair_steps = ${database.json(ticket.repairSteps)}
+    where ticket_id = ${ticket.ticketId}
+  `;
+}
+
+export async function findOptionalServiceTicket(ticketId: string): Promise<ServiceTicket | null> {
+  const rows = await database<ServiceTicketRow[]>`
+    select * from service_tickets where ticket_id = ${ticketId}
+  `;
+  const row = rows[0];
+  return row === undefined ? null : toServiceTicket(row);
+}
+
+export async function findLatestOpenTicket(customerPhone: string): Promise<ServiceTicket | null> {
+  const rows = await database<ServiceTicketRow[]>`
+    select * from service_tickets
+    where customer_phone = ${customerPhone}
+      and ticket_status not in ${database(finishedTicketStatuses)}
+    order by created_at desc
+    limit 1
+  `;
+  const row = rows[0];
+  return row === undefined ? null : toServiceTicket(row);
+}
+
+export async function findTicketStillBeingDiagnosed(
+  customerPhone: string,
+  applianceType: ApplianceType,
+): Promise<ServiceTicket | null> {
+  const rows = await database<ServiceTicketRow[]>`
+    select * from service_tickets
+    where customer_phone = ${customerPhone}
+      and appliance_type = ${applianceType}
+      and ticket_status in ${database(ticketStatusesStillBeingDiagnosed)}
+    order by created_at desc
+    limit 1
+  `;
+  const row = rows[0];
+  return row === undefined ? null : toServiceTicket(row);
 }
 
 export async function findServiceTicket(ticketId: string): Promise<ServiceTicket> {
