@@ -5,7 +5,7 @@ export type KippsMessage = { role: string; content: string | null; created_at: s
 
 export type KippsConversation = { phone_number: string; messages: KippsMessage[] };
 
-const latestConversationsToCheck = [1, 10];
+const latestConversationsToCheck = [1, 5];
 
 async function readLatestConversations(count: number): Promise<KippsConversation[]> {
   const url =
