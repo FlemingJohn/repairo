@@ -1,32 +1,48 @@
-import type { RepairStep } from "../types.js";
+import type { ApplianceType, RepairStep } from "../types.js";
 import { database } from "./database-connection.js";
 
 export type MarkedHelp = {
   token: string;
   ticketId: string;
+  applianceType: ApplianceType;
   photoJpeg: Buffer;
   steps: RepairStep[];
+  markedAt: Date | null;
   createdAt: Date;
 };
+
+export type NewMarkedHelp = Omit<MarkedHelp, "markedAt" | "createdAt">;
 
 type MarkedHelpRow = {
   token: string;
   ticket_id: string;
+  appliance_type: ApplianceType;
   photo_jpeg: Buffer;
   steps: RepairStep[];
+  marked_at: Date | null;
   created_at: Date;
 };
 
-export async function saveMarkedHelp(token: string, ticketId: string, photoJpeg: Buffer, steps: RepairStep[]): Promise<void> {
+export async function saveMarkedHelp(markedHelp: NewMarkedHelp): Promise<void> {
   await database`
-    insert into marked_help (token, ticket_id, photo_jpeg, steps)
-    values (${token}, ${ticketId}, ${photoJpeg}, ${database.json(steps)})
+    insert into marked_help (token, ticket_id, appliance_type, photo_jpeg, steps)
+    values (
+      ${markedHelp.token}, ${markedHelp.ticketId}, ${markedHelp.applianceType},
+      ${markedHelp.photoJpeg}, ${database.json(markedHelp.steps)}
+    )
+  `;
+}
+
+export async function saveMarkedSteps(token: string, steps: RepairStep[]): Promise<void> {
+  await database`
+    update marked_help set steps = ${database.json(steps)}, marked_at = now() where token = ${token}
   `;
 }
 
 export async function findMarkedHelp(token: string): Promise<MarkedHelp | null> {
   const rows = await database<MarkedHelpRow[]>`
-    select token, ticket_id, photo_jpeg, steps, created_at from marked_help where token = ${token}
+    select token, ticket_id, appliance_type, photo_jpeg, steps, marked_at, created_at
+    from marked_help where token = ${token}
   `;
   const row = rows[0];
   if (row === undefined) {
@@ -35,8 +51,10 @@ export async function findMarkedHelp(token: string): Promise<MarkedHelp | null> 
   return {
     token: row.token,
     ticketId: row.ticket_id,
+    applianceType: row.appliance_type,
     photoJpeg: row.photo_jpeg,
     steps: row.steps,
+    markedAt: row.marked_at,
     createdAt: row.created_at,
   };
 }
